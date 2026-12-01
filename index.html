@@ -73,6 +73,20 @@ details#tmap summary{cursor:pointer;padding:6px 11px;border:1px solid var(--line
 .late{color:#d64550;font-weight:600}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:520px;width:90%}
 dialog table{width:100%;border-collapse:collapse;margin:10px 0}dialog td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}dialog td:first-child{color:var(--mute);white-space:nowrap}
+#hrow,#throw{width:125px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button.chip{border:0;font:inherit;font-size:12px}
+.chip.on{background:var(--accent);color:#fff}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;overflow:visible;align-items:stretch}
+#board>.empty{grid-column:1/-1}
+.pc{position:relative;aspect-ratio:5/7;background:var(--panel);border:1px solid var(--line);border-top:7px solid var(--sc);border-radius:14px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;overflow:hidden;box-shadow:0 1px 0 var(--line),0 8px 16px rgba(0,0,0,.08)}
+.pc:hover,.pc:focus-visible{transform:translateY(-3px) rotate(-.6deg);transition:transform .15s}
+.pc::after{content:attr(data-suit);position:absolute;right:-6px;bottom:30px;font-size:130px;line-height:1;color:var(--su);opacity:.09;pointer-events:none}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start}
+.pc-idx{display:flex;flex-direction:column;align-items:center;line-height:1.05;font-size:13px;font-weight:700;color:var(--su)}
+.pc-idx i{font-style:normal;font-size:20px}
+.pc-t{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;font-size:15px;padding:4px;overflow:hidden;position:relative;z-index:1}
+.pc-f{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);position:relative;z-index:1}
+.sv{width:100%;position:relative;z-index:1;border-left:4px solid var(--sc);font-size:13px}
 </style>
 </head>
 <body>
@@ -80,6 +94,7 @@ dialog table{width:100%;border-collapse:collapse;margin:10px 0}dialog td{padding
   <h1 id="title">Column Counts Dashboard</h1>
   <nav class="tabs"><button class="on" data-v="dash">Dashboard</button><button data-v="tasks">Tasks</button></nav>
   <select id="sheet" hidden aria-label="Dashboard sheet" title="Dashboard sheet"></select>
+  <input id="hrow" type="number" min="1" hidden placeholder="Header row" title="Header row (leave blank to auto-detect)">
   <button id="sample">Try sample data</button>
   <button id="gs">Google Sheet link</button>
   <button class="primary" id="open">Import file</button>
@@ -102,6 +117,7 @@ dialog table{width:100%;border-collapse:collapse;margin:10px 0}dialog td{padding
 <section id="tasks" hidden>
   <div class="tbar">
     <select id="tsheet" hidden aria-label="Tasks sheet" title="Tasks sheet"></select>
+    <input id="throw" type="number" min="1" hidden placeholder="Header row" title="Header row (leave blank to auto-detect)">
     <input id="tq" type="search" placeholder="Search tasks" aria-label="Search tasks">
     <select id="tfa" aria-label="Assignee"></select>
     <select id="tfp" aria-label="Priority"></select>
@@ -109,6 +125,7 @@ dialog table{width:100%;border-collapse:collapse;margin:10px 0}dialog td{padding
     <button id="texp">Export sheet</button>
   </div>
   <div class="kpis" id="tstats"></div>
+  <div class="chips" id="schips"></div>
   <div id="board"><div class="empty">Import a file or Google Sheet first. The Tasks tab reads any sheet with columns like Summary, Status, Assignee and Priority, including a Jira CSV export.</div></div>
 </section>
 <dialog id="dlg"></dialog>
@@ -133,15 +150,45 @@ async function load(file){
     wbReady();
   }catch(err){alert('Could not read that file. Try saving it as .xlsx or .csv and importing again.')}
 }
-$('#sheet').onchange=e=>useSheet(e.target.value);
+$('#sheet').onchange=e=>{$('#hrow').value='';useSheet(e.target.value)};
+$('#hrow').onchange=()=>useSheet($('#sheet').value);
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
-function useSheet(name){
-  setData(XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:'',raw:true}));
+function readSheet(name,hr){
+  const ws=wb.Sheets[name];
+  if(!ws||!ws['!ref'])return{rows:[],cols:[],hr:0};
+  const a=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:true});
+  const ok=v=>v!==''&&v!=null,cnt=r=>r.filter(ok).length;
+  let h=0;
+  if(hr)h=Math.min(hr-1,Math.max(a.length-1,0));
+  else{const mx=Math.max(0,...a.slice(0,20).map(cnt)),need=Math.max(1,Math.ceil(mx*.6));h=a.findIndex((r,i)=>i<20&&cnt(r)>=need);if(h<0)h=0}
+  const hd=a[h]||[],w=Math.max(hd.length,...a.slice(h).map(r=>r.length));
+  const seen={},names=[];
+  for(let j=0;j<w;j++){
+    let n=ok(hd[j])?String(hd[j] instanceof Date?hd[j].toISOString().slice(0,10):hd[j]).trim():'';
+    if(!n)n='Column '+(j+1);
+    if(seen[n]){seen[n]++;n+=' ('+seen[n]+')'}else seen[n]=1;
+    names.push(n);
+  }
+  const body=a.slice(h+1).filter(r=>cnt(r)>0);
+  const keep=names.map((n,j)=>ok(hd[j])||body.some(r=>ok(r[j])));
+  const cols=names.filter((n,j)=>keep[j]);
+  const rows=body.map(r=>{const o={};names.forEach((n,j)=>{if(keep[j])o[n]=ok(r[j])?r[j]:''});return o});
+  return{rows,cols,hr:h+1};
 }
-function setData(data){
-  rows=data;cols=Object.keys(rows[0]||{});filters={};
-  if(!cols.length){alert('No data found in that sheet.');return}
+function useSheet(name){
+  const r=readSheet(name,parseInt($('#hrow').value)||0);
+  $('#hrow').placeholder=r.hr?'Header row: '+r.hr:'Header row';
+  setData(r.rows,r.cols);
+}
+function emptyDash(){
+  Object.values(inst).forEach(i=>i.destroy());inst={};
+  $('#side').hidden=true;$('#main').style.gridColumn='1/-1';
+  $('#main').innerHTML='<div class="empty">This sheet has no data to chart. Pick another sheet, or set the header row if the column names are not on the first row.</div>';
+}
+function setData(data,c){
+  rows=data;cols=c||Object.keys(rows[0]||{});filters={};
+  if(!cols.length||!rows.length){emptyDash();return}
   analyze();
   charts=cols.filter(c=>info[c].good).slice(0,4).map(c=>({col:c,type:'bar'}));
   if(!charts.length)charts=cols.slice(0,2).map(c=>({col:c,type:'bar'}));
@@ -285,11 +332,15 @@ $('#gs').onclick=async()=>{
 /* ---- sheet pickers & views ---- */
 let view='dash';
 function wbReady(){
-  const names=wb.SheetNames,opts=names.map(n=>`<option>${esc(n)}</option>`).join('');
+  const names=wb.SheetNames,has=n=>!!(wb.Sheets[n]&&wb.Sheets[n]['!ref']);
+  const hid=i=>wb.Workbook&&wb.Workbook.Sheets&&wb.Workbook.Sheets[i]&&wb.Workbook.Sheets[i].Hidden;
+  const opts=names.map((n,i)=>`<option value="${esc(n)}">${esc(n)}${has(n)?'':' (empty)'}${hid(i)?' (hidden)':''}</option>`).join('');
   $('#sheet').innerHTML=opts;$('#tsheet').innerHTML=opts;
-  const tg=names.find(n=>/task|ticket|issue|jira|backlog|sprint/i.test(n));
-  const d=names.find(n=>n!==tg)||names[0];
-  $('#sheet').value=d;$('#tsheet').value=tg||names[0];
+  $('#hrow').value='';$('#throw').value='';
+  const ne=names.filter(has),pool=ne.length?ne:names;
+  const tg=pool.find(n=>/task|ticket|issue|jira|backlog|sprint/i.test(n));
+  const d=pool.find(n=>n!==tg)||pool[0];
+  $('#sheet').value=d;$('#tsheet').value=tg||pool[0];
   useSheet(d);useTasks($('#tsheet').value);setView(view);
 }
 function setView(v){
@@ -297,22 +348,25 @@ function setView(v){
   $('#app').hidden=v!=='dash';$('#tasks').hidden=v!=='tasks';
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const multi=!!wb&&wb.SheetNames.length>1;
+  $('#hrow').hidden=!(!!wb&&v==='dash');$('#throw').hidden=!(!!wb&&v==='tasks');
   $('#sheet').hidden=!(multi&&v==='dash');$('#tsheet').hidden=!(multi&&v==='tasks');
 }
 document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v)};
-$('#tsheet').onchange=e=>useTasks(e.target.value);
+$('#tsheet').onchange=e=>{$('#throw').value='';useTasks(e.target.value)};
+$('#throw').onchange=()=>useTasks($('#tsheet').value);
 
 /* ---- tasks module ---- */
-let T={rows:[],cols:[],map:{},q:'',fa:'',fp:''};
+let T={rows:[],cols:[],map:{},q:'',fa:'',fp:'',fs:''};
 const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['title',/summary|title|task|name|subject|description/i]];
 const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date'};
 function useTasks(name){
-  T.rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:'',raw:true});
-  T.cols=Object.keys(T.rows[0]||{});T.map={};
+  const rd=readSheet(name,parseInt($('#throw').value)||0);
+  $('#throw').placeholder=rd.hr?'Header row: '+rd.hr:'Header row';
+  T.rows=rd.rows;T.cols=rd.cols;T.map={};
   const used=new Set();
   GUESS.forEach(([k,re])=>{const c=T.cols.find(c=>!used.has(c)&&re.test(c))||'';T.map[k]=c;if(c)used.add(c)});
   if(!T.map.title){const c=T.cols.find(c=>!used.has(c));T.map.title=c||''}
-  T.q='';T.fa='';T.fp='';$('#tq').value='';
+  T.q='';T.fa='';T.fp='';T.fs='';$('#tq').value='';
   buildBar();renderBoard();
 }
 const fmt=v=>v instanceof Date?v.toISOString().slice(0,10):String(v);
@@ -324,37 +378,42 @@ function buildBar(){
   $('#tfp').innerHTML='<option value="">All priorities</option>'+(m.priority?uniq('priority').map(v=>`<option>${esc(v)}</option>`).join(''):'');
   $('#tmapbody').innerHTML=Object.keys(LBL).map(k=>`<label for="m_${k}">${LBL[k]}</label><select id="m_${k}" data-k="${k}"><option value="">(none)</option>${T.cols.map(c=>`<option ${m[k]===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`).join('');
 }
-$('#tmapbody').onchange=e=>{T.map[e.target.dataset.k]=e.target.value;T.fa=T.fp='';buildBar();renderBoard()};
+$('#tmapbody').onchange=e=>{T.map[e.target.dataset.k]=e.target.value;T.fa=T.fp=T.fs='';buildBar();renderBoard()};
 $('#tq').oninput=e=>{T.q=e.target.value;renderBoard()};
 $('#tfa').onchange=e=>{T.fa=e.target.value;renderBoard()};
 $('#tfp').onchange=e=>{T.fp=e.target.value;renderBoard()};
 const rank=s=>/backlog|open|to ?do|new/i.test(s)?0:/progress|doing|dev/i.test(s)?1:/review|test|qa|block|hold/i.test(s)?2:isDone(s)?3:1.5;
 const pcls=p=>/highest|critical|blocker|high|urgent/i.test(p)?'p-h':/med|normal/i.test(p)?'p-m':/low|minor|trivial/i.test(p)?'p-l':'p-n';
 function late(r){const v=T.map.due&&r[T.map.due];if(!v||isDone(val(r,'status')))return false;const d=v instanceof Date?v:new Date(v);return !isNaN(d)&&d<new Date()}
+const suit=p=>/highest|critical|blocker|high|urgent/i.test(p)?['♥','#d64550']:/med|normal/i.test(p)?['♦','#d98e00']:/low|minor|trivial/i.test(p)?['♣','#1a9b5b']:['♠','#667085'];
+const sc=s=>{const r=rank(s);return r===0?'#667085':r===3?'#1a9b5b':r===2?'#d98e00':'#0f6fde'};
 function renderBoard(){
-  const m=T.map,q=T.q.toLowerCase();
-  if(!T.rows.length){$('#board').innerHTML='<div class="empty">No rows found in this sheet.</div>';$('#tstats').innerHTML='';return}
-  const list=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp));
+  const m=T.map,q=T.q.toLowerCase(),stOf=r=>val(r,'status')||'(no status)';
+  if(!T.rows.length){$('#board').innerHTML='<div class="empty">This sheet has no rows. Pick another sheet, or set the header row.</div>';$('#tstats').innerHTML='';$('#schips').innerHTML='';return}
+  const base=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp));
+  const sts=m.status?[...new Set(T.rows.map(stOf))].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]):[];
+  const list=T.fs?base.filter(([r])=>stOf(r)===T.fs):base;
   const done=list.filter(([r])=>isDone(val(r,'status'))).length,lt=list.filter(([r])=>late(r)).length;
   $('#tstats').innerHTML=[['Tasks',list.length,'shown'],['Open',list.length-done,'not done'],['Done',done,'completed'],['Overdue',lt,'past due date']].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
-  const st=m.status?[...new Set(T.rows.map(r=>val(r,'status')||'(no status)'))].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]):['All tasks'];
-  $('#board').innerHTML=st.map(s=>{
-    const cards=list.filter(([r])=>!m.status||(val(r,'status')||'(no status)')===s);
-    return `<div class="col" data-s="${esc(s)}"><h3><span>${esc(s)}</span><span>${cards.length}</span></h3>${cards.map(([r,i])=>{
-      const a=val(r,'assignee'),p=val(r,'priority'),d=val(r,'due');
-      return `<div class="tk" draggable="true" data-i="${i}" tabindex="0"><div class="k">${esc(val(r,'key'))}</div><div class="ti">${esc(val(r,'title')||'(untitled)')}</div><div class="ft">${p?`<span class="pr ${pcls(p)}">${esc(p)}</span>`:''}${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span>${esc(a)}`:''}${d?`<span class="${late(r)?'late':''}" style="margin-left:auto">${esc(d)}</span>`:''}</div></div>`}).join('')}</div>`}).join('');
+  $('#schips').innerHTML=m.status?`<button class="chip ${T.fs?'':'on'}" data-s="">All ${base.length}</button>`+sts.map(s=>`<button class="chip ${T.fs===s?'on':''}" data-s="${esc(s)}">${esc(s)} ${base.filter(([r])=>stOf(r)===s).length}</button>`).join(''):'';
+  $('#board').innerHTML=list.length?list.map(([r,i])=>{
+    const a=val(r,'assignee'),p=val(r,'priority'),d=val(r,'due'),k=val(r,'key'),cur=stOf(r),su=suit(p);
+    return `<div class="pc" tabindex="0" data-i="${i}" data-suit="${su[0]}" style="--sc:${sc(cur)};--su:${su[1]}">
+      <div class="pc-top"><div class="pc-idx"><span>${esc(k||'#'+(i+1))}</span><i>${su[0]}</i></div>${p?`<span class="pr ${pcls(p)}">${esc(p)}</span>`:''}</div>
+      <div class="pc-t">${esc(val(r,'title')||'(untitled)')}</div>
+      <div class="pc-f">${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span><span>${esc(a)}</span>`:'<span>Unassigned</span>'}${d?`<span class="${late(r)?'late':''}" style="margin-left:auto">${esc(d)}</span>`:''}</div>
+      ${m.status?`<select class="sv" aria-label="Status">${sts.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+    </div>`}).join(''):'<div class="empty">No tasks match these filters.</div>';
 }
 const bd=$('#board');
-bd.ondragstart=e=>{const t=e.target.closest('.tk');if(t)e.dataTransfer.setData('text/plain',t.dataset.i)};
-bd.ondragover=e=>{const c=e.target.closest('.col');if(c){e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x.classList.remove('over'));c.classList.add('over')}};
-bd.ondragleave=e=>{if(!e.relatedTarget||!bd.contains(e.relatedTarget))document.querySelectorAll('.col.over').forEach(x=>x.classList.remove('over'))};
-bd.ondrop=e=>{
-  const c=e.target.closest('.col');if(!c||!T.map.status)return;e.preventDefault();
-  const i=e.dataTransfer.getData('text/plain');if(i==='')return;
-  T.rows[+i][T.map.status]=c.dataset.s==='(no status)'?'':c.dataset.s;renderBoard();
+$('#schips').onclick=e=>{const b=e.target.closest('.chip');if(b){T.fs=b.dataset.s;renderBoard()}};
+bd.onchange=e=>{
+  if(!e.target.classList.contains('sv'))return;
+  const i=+e.target.closest('.pc').dataset.i;
+  T.rows[i][T.map.status]=e.target.value==='(no status)'?'':e.target.value;renderBoard();
 };
-bd.onclick=e=>{const t=e.target.closest('.tk');if(t)openTask(+t.dataset.i)};
-bd.onkeydown=e=>{if(e.key==='Enter'){const t=e.target.closest('.tk');if(t)openTask(+t.dataset.i)}};
+bd.onclick=e=>{if(e.target.closest('select'))return;const t=e.target.closest('.pc');if(t)openTask(+t.dataset.i)};
+bd.onkeydown=e=>{if(e.key==='Enter'&&e.target.classList.contains('pc'))openTask(+e.target.dataset.i)};
 function openTask(i){
   const r=T.rows[i],m=T.map,d=$('#dlg');
   const sts=m.status?[...new Set(T.rows.map(x=>val(x,'status')).filter(Boolean))]:[];
