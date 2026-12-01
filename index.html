@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Column Counts Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#1d2433;--mute:#667085;--line:#d9dee7;--accent:#0f6fde;--accent2:#e8f1fc;--bar:#1f77d0;--grid:#e6eaf0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161d;--panel:#1b212b;--ink:#e8ecf3;--mute:#98a2b3;--line:#2b3340;--accent:#58a6ff;--accent2:#1c2b40;--bar:#4a9af0;--grid:#2b3340}}
+:root[data-theme="dark"]{--bg:#12161d;--panel:#1b212b;--ink:#e8ecf3;--mute:#98a2b3;--line:#2b3340;--accent:#58a6ff;--accent2:#1c2b40;--bar:#4a9af0;--grid:#2b3340}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0;font-weight:650}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,select:focus-visible,.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:12px;overflow:auto}
+aside h2{font-size:13px;margin:0 0 4px;font-weight:650}
+aside p{margin:0 0 10px;color:var(--mute);font-size:12px}
+.f{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;user-select:none}
+.f:hover{background:var(--accent2)}
+.f input{accent-color:var(--accent)}
+.f span.t{margin-left:auto;font-size:11px;color:var(--mute)}
+main{padding:14px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-.5px}
+.kpi small{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.chip{background:var(--accent2);color:var(--accent);border-radius:99px;padding:3px 10px;font-size:12px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}
+.ch{display:flex;flex-direction:column}
+.ch .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.ch .hd strong{margin-right:auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch .hd select{padding:3px 6px;font-size:12px}
+.ch .hd button{padding:2px 8px}
+.cv{position:relative;height:280px}
+#drop{margin:40px auto;max-width:560px;text-align:center;padding:40px 24px;border:2px dashed var(--line);border-radius:12px;background:var(--panel)}
+#drop.over{border-color:var(--accent);background:var(--accent2)}
+#drop h2{margin:0 0 8px;font-size:20px}
+#drop p{color:var(--mute);margin:6px 0 16px}
+.empty{color:var(--mute);padding:30px;text-align:center}
+@media(max-width:760px){#app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:220px}}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px;margin-right:auto}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 12px}
+.tabs button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#tasks{padding:14px}
+.tbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.tbar input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:180px}
+details#tmap{position:relative}
+details#tmap summary{cursor:pointer;padding:6px 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#tmapbody{position:absolute;z-index:5;margin-top:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);align-items:center}
+#board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
+.col{flex:0 0 280px;background:var(--accent2);border-radius:8px;padding:8px;min-height:120px}
+.col.over{outline:2px dashed var(--accent)}
+.col h3{margin:2px 4px 8px;font-size:13px;display:flex;justify-content:space-between}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:8px;cursor:grab}
+.tk:hover{border-color:var(--accent)}
+.tk .k{color:var(--mute);font-size:11px}
+.tk .ti{margin:2px 0 8px;font-weight:550}
+.tk .ft{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.pr{padding:1px 7px;border-radius:4px;font-size:11px;font-weight:600}
+.p-h{background:#fde2e0;color:#b42318}.p-m{background:#fdf0c8;color:#8a5a00}.p-l{background:#dcf3e4;color:#1a7f45}.p-n{background:var(--line);color:var(--mute)}
+.av{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;display:inline-grid;place-items:center}
+.late{color:#d64550;font-weight:600}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:520px;width:90%}
+dialog table{width:100%;border-collapse:collapse;margin:10px 0}dialog td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}dialog td:first-child{color:var(--mute);white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Column Counts Dashboard</h1>
+  <nav class="tabs"><button class="on" data-v="dash">Dashboard</button><button data-v="tasks">Tasks</button></nav>
+  <select id="sheet" hidden aria-label="Dashboard sheet" title="Dashboard sheet"></select>
+  <button id="sample">Try sample data</button>
+  <button id="gs">Google Sheet link</button>
+  <button class="primary" id="open">Import file</button>
+  <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.ods" hidden>
+</header>
+<div id="app">
+  <aside id="side" hidden>
+    <h2>Fields</h2>
+    <p>Tick a column to add a count chart.</p>
+    <div id="fields"></div>
+  </aside>
+  <main id="main" style="grid-column:1/-1">
+    <div id="drop">
+      <h2>Drop a spreadsheet here</h2>
+      <p>Excel (.xlsx, .xls) or CSV. For a Google Sheet, use File → Download → Microsoft Excel or CSV, then drop it here.</p>
+      <button class="primary" id="open2">Choose a file</button>
+    </div>
+  </main>
+</div>
+<section id="tasks" hidden>
+  <div class="tbar">
+    <select id="tsheet" hidden aria-label="Tasks sheet" title="Tasks sheet"></select>
+    <input id="tq" type="search" placeholder="Search tasks" aria-label="Search tasks">
+    <select id="tfa" aria-label="Assignee"></select>
+    <select id="tfp" aria-label="Priority"></select>
+    <details id="tmap"><summary>Map columns</summary><div id="tmapbody"></div></details>
+    <button id="texp">Export sheet</button>
+  </div>
+  <div class="kpis" id="tstats"></div>
+  <div id="board"><div class="empty">Import a file or Google Sheet first. The Tasks tab reads any sheet with columns like Summary, Status, Assignee and Priority, including a Jira CSV export.</div></div>
+</section>
+<dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const PAL=['#1f77d0','#12239e','#e66c37','#6b007b','#e044a7','#744ec2','#d9b300','#d64550','#2a9d8f','#8d99ae'];
+let wb,rows=[],cols=[],info={},charts=[],filters={},inst={};
+
+function pick(){$('#file').click()}
+$('#open').onclick=pick;
+$('#file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+document.addEventListener('click',e=>{if(e.target.id==='open2')pick()});
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('#drop')&&$('#drop').classList.add('over')}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('#drop')&&$('#drop').classList.remove('over')}));
+document.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];f&&load(f)});
+
+async function load(file){
+  try{
+    const buf=await file.arrayBuffer();
+    wb=XLSX.read(buf,{type:'array',cellDates:true});
+    $('#title').textContent=file.name;
+    wbReady();
+  }catch(err){alert('Could not read that file. Try saving it as .xlsx or .csv and importing again.')}
+}
+$('#sheet').onchange=e=>useSheet(e.target.value);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function useSheet(name){
+  setData(XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:'',raw:true}));
+}
+function setData(data){
+  rows=data;cols=Object.keys(rows[0]||{});filters={};
+  if(!cols.length){alert('No data found in that sheet.');return}
+  analyze();
+  charts=cols.filter(c=>info[c].good).slice(0,4).map(c=>({col:c,type:'bar'}));
+  if(!charts.length)charts=cols.slice(0,2).map(c=>({col:c,type:'bar'}));
+  shell();render();
+}
+
+function analyze(){
+  info={};
+  cols.forEach(c=>{
+    const vals=rows.map(r=>r[c]).filter(v=>v!==''&&v!=null);
+    const uniq=new Set(vals.map(v=>v instanceof Date?+v:v)).size;
+    let type='cat',fn=r=>{const v=String(r[c]).trim();return v===''?'(blank)':v};
+    if(vals.length&&vals.every(v=>v instanceof Date)){
+      type='date';fn=r=>r[c] instanceof Date?r[c].toISOString().slice(0,7):'(blank)';
+    }else if(vals.length&&vals.every(v=>typeof v==='number')){
+      type='num';
+      if(uniq<=15)fn=r=>r[c]===''?'(blank)':String(r[c]);
+      else{
+        const n=vals.map(Number),mn=Math.min(...n),mx=Math.max(...n),w=(mx-mn)/8||1;
+        const f=x=>+x.toFixed(2);
+        fn=r=>{const v=r[c];if(v==='')return '(blank)';const i=Math.min(7,Math.floor((v-mn)/w));return String(f(mn+i*w)).padStart(8,'0')+' to '+f(mn+(i+1)*w)};
+        const raw=fn;fn=r=>{const s=raw(r);return s==='(blank)'?s:s.replace(/^0+(?=\d)/,'')};
+      }
+    }
+    info[c]={type,fn,uniq,ordered:type!=='cat',good:type==='cat'?(uniq>1&&uniq<=30):true};
+  });
+}
+
+function shell(){
+  $('#side').hidden=false;
+  $('#main').style.gridColumn='';
+  $('#main').innerHTML=`<div class="kpis" id="kpis"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div>`;
+  $('#fields').innerHTML=cols.map((c,i)=>`<label class="f"><input type="checkbox" data-c="${i}" ${charts.some(x=>x.col===c)?'checked':''}> <span>${esc(c)}</span><span class="t">${info[c].type==='cat'?'text':info[c].type}</span></label>`).join('');
+  $('#fields').onchange=e=>{
+    const c=cols[+e.target.dataset.c];
+    if(e.target.checked)charts.push({col:c,type:'bar'});
+    else{charts=charts.filter(x=>x.col!==c);delete filters[c]}
+    render();
+  };
+}
+
+function filteredRows(skip){
+  const f=Object.entries(filters).filter(([k,s])=>k!==skip&&s.size);
+  return rows.filter(r=>f.every(([k,s])=>s.has(info[k].fn(r))));
+}
+function counts(c){
+  const m=new Map(),fn=info[c].fn;
+  filteredRows(c).forEach(r=>{const k=fn(r);m.set(k,(m.get(k)||0)+1)});
+  let e=[...m];
+  if(info[c].ordered)e.sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}));
+  else e.sort((a,b)=>b[1]-a[1]);
+  if(e.length>12&&!info[c].ordered){
+    const rest=e.slice(11).reduce((s,x)=>s+x[1],0);
+    e=e.slice(0,11).concat([['Other ('+(e.length-11)+')',rest]]);
+  }
+  return e;
+}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function render(){
+  const fr=filteredRows();
+  $('#kpis').innerHTML=[['Rows',fr.length.toLocaleString(),rows.length!==fr.length?'of '+rows.length.toLocaleString()+' total':'in this sheet'],['Columns',cols.length,'fields'],['Charts',charts.length,'on this page']]
+    .map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+  const fl=Object.entries(filters).filter(([,s])=>s.size);
+  $('#chips').innerHTML=fl.length?fl.flatMap(([c,s])=>[...s].map(v=>`<span class="chip" data-c="${esc(c)}" data-v="${esc(v)}">${esc(c)}: ${esc(v)} ✕</span>`)).join('')+'<button id="clr">Clear filters</button>':'<span style="color:var(--mute)">Click a bar or slice to filter every chart.</span>';
+  $('#chips').onclick=e=>{
+    if(e.target.id==='clr'){filters={};render();return}
+    const c=e.target.dataset.c;if(c!=null){toggle(c,e.target.dataset.v)}
+  };
+  Object.values(inst).forEach(i=>i.destroy());inst={};
+  const g=$('#grid');
+  if(!charts.length){g.innerHTML='<div class="empty">Tick a field on the left to add a chart.</div>';return}
+  g.innerHTML=charts.map((ch,i)=>`<div class="card ch"><div class="hd"><strong title="${esc(ch.col)}">${esc(ch.col)} by count</strong>
+    <select data-i="${i}" aria-label="Chart type">${[['bar','Column'],['hbar','Bar'],['donut','Donut'],['line','Line']].map(([v,l])=>`<option value="${v}" ${ch.type===v?'selected':''}>${l}</option>`).join('')}</select>
+    <button data-x="${i}" aria-label="Remove chart">✕</button></div><div class="cv"><canvas id="c${i}"></canvas></div></div>`).join('');
+  g.onchange=e=>{if(e.target.dataset.i!=null){charts[+e.target.dataset.i].type=e.target.value;render()}};
+  g.onclick=e=>{const x=e.target.dataset.x;if(x!=null){const c=charts[+x].col;charts.splice(+x,1);delete filters[c];
+    const cb=document.querySelector(`#fields input[data-c="${cols.indexOf(c)}"]`);cb&&(cb.checked=false);render()}};
+  charts.forEach((ch,i)=>draw(ch,i));
+}
+function toggle(c,v){
+  const s=filters[c]||(filters[c]=new Set());
+  s.has(v)?s.delete(v):s.add(v);render();
+}
+function draw(ch,i){
+  const e=counts(ch.col),labels=e.map(x=>x[0]),data=e.map(x=>x[1]);
+  const sel=filters[ch.col]&&filters[ch.col].size?filters[ch.col]:null;
+  const ink=css('--mute'),grid=css('--grid'),bar=css('--bar');
+  const pal=labels.map((l,k)=>{const c=ch.type==='donut'?PAL[k%PAL.length]:bar;return !sel||sel.has(l)?c:c+'44'});
+  const donut=ch.type==='donut',line=ch.type==='line',h=ch.type==='hbar';
+  inst[i]=new Chart($('#c'+i),{
+    type:donut?'doughnut':line?'line':'bar',
+    data:{labels,datasets:[{data,backgroundColor:pal,borderColor:line?bar:donut?css('--panel'):undefined,borderWidth:line?2:donut?2:0,borderRadius:donut||line?0:3,fill:false,tension:.25,pointRadius:line?3:0}]},
+    options:{maintainAspectRatio:false,indexAxis:h?'y':'x',animation:{duration:250},
+      onClick:(ev,els)=>{if(els.length){const l=labels[els[0].index];if(!/^Other \(/.test(l))toggle(ch.col,l)}},
+      onHover:(ev,els)=>{ev.native.target.style.cursor=els.length?'pointer':'default'},
+      plugins:{legend:{display:donut,position:'right',labels:{color:ink,boxWidth:10}},
+        datalabels:false,tooltip:{callbacks:{label:c=>` ${(donut?c.parsed:h?c.parsed.x:c.parsed.y).toLocaleString()} rows`}}},
+      scales:donut?{}:{x:{ticks:{color:ink,maxRotation:45,autoSkip:true},grid:{display:h,color:grid}},y:{beginAtZero:true,ticks:{color:ink,precision:0},grid:{display:!h,color:grid}}}}
+  });
+}
+
+$('#sample').onclick=()=>{
+  const reg=['North','South','East','West'],cat=['Laptops','Phones','Tablets','Monitors','Accessories'],st=['Delivered','Shipped','Pending','Returned'],pay=['Card','UPI','Cash','Wallet'];
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,pk=a=>a[Math.floor(rnd()**1.4*a.length)];
+  const d=[];
+  for(let i=0;i<240;i++)d.push({OrderID:1000+i,Region:pk(reg),Category:pk(cat),Status:pk(st),Payment:pk(pay),Quantity:1+Math.floor(rnd()*5),Amount:Math.round(200+rnd()*2800),OrderDate:new Date(Date.UTC(2026,Math.floor(rnd()*11),1+Math.floor(rnd()*27)))});
+  const people=['Asha','Ravi','Meera','Karan','Sneha'],stat=['To Do','In Progress','In Review','Done'],pri=['Highest','High','Medium','Low'],typ=['Bug','Story','Task'],ttl=['Fix login timeout','Add export to CSV','Update pricing page','Refactor order API','Write onboarding docs','Investigate slow dashboard','Migrate to new auth','Improve search relevance'];
+  const t=[];for(let i=0;i<28;i++)t.push({'Issue key':'PROJ-'+(101+i),Summary:ttl[i%8]+(i>=8?' ('+(Math.floor(i/8)+1)+')':''),Type:typ[i%3],Status:stat[Math.floor(rnd()*4)],Priority:pri[Math.floor(rnd()*4)],Assignee:rnd()<.12?'':people[Math.floor(rnd()*5)],'Due date':new Date(Date.UTC(2026,10+Math.floor(rnd()*3),1+Math.floor(rnd()*28)))});
+  wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d,{cellDates:true}),'Orders');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(t,{cellDates:true}),'Jira Tasks');
+  $('#title').textContent='Sample workbook';wbReady();
+};
+
+let gsId='';
+$('#gs').onclick=async()=>{
+  const u=prompt('Paste your Google Sheets link (sharing must be "Anyone with the link can view"):');
+  if(!u)return;
+  const m=u.match(/\/d\/([a-zA-Z0-9_-]+)/),g=u.match(/[#&?]gid=(\d+)/);
+  if(!m){alert('That does not look like a Google Sheets link.');return}
+  try{
+    let ok=false;
+    try{
+      const r=await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/export?format=xlsx`);
+      if(r.ok){wb=XLSX.read(await r.arrayBuffer(),{type:'array',cellDates:true});ok=true}
+    }catch(e){}
+    if(!ok){
+      const r=await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${g?'&gid='+g[1]:''}`);
+      if(!r.ok)throw 0;
+      const w2=XLSX.read(await r.text(),{type:'string',cellDates:true});
+      const name='Tab '+(g?g[1]:'1'),sh=w2.Sheets[w2.SheetNames[0]];
+      if(wb&&gsId===m[1]&&!wb.SheetNames.includes(name))XLSX.utils.book_append_sheet(wb,sh,name);
+      else{wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,name)}
+      alert('Google only allowed this one tab to load. To add another tab, click Google Sheet link again and paste that tab’s link (it includes gid=…). Or download the sheet as Excel and import the file to get every tab at once.');
+    }
+    gsId=m[1];$('#title').textContent='Google Sheet';wbReady();
+  }catch(e){alert('Could not load the sheet. Check that sharing is set to "Anyone with the link can view".')}
+};
+
+/* ---- sheet pickers & views ---- */
+let view='dash';
+function wbReady(){
+  const names=wb.SheetNames,opts=names.map(n=>`<option>${esc(n)}</option>`).join('');
+  $('#sheet').innerHTML=opts;$('#tsheet').innerHTML=opts;
+  const tg=names.find(n=>/task|ticket|issue|jira|backlog|sprint/i.test(n));
+  const d=names.find(n=>n!==tg)||names[0];
+  $('#sheet').value=d;$('#tsheet').value=tg||names[0];
+  useSheet(d);useTasks($('#tsheet').value);setView(view);
+}
+function setView(v){
+  view=v;
+  $('#app').hidden=v!=='dash';$('#tasks').hidden=v!=='tasks';
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const multi=!!wb&&wb.SheetNames.length>1;
+  $('#sheet').hidden=!(multi&&v==='dash');$('#tsheet').hidden=!(multi&&v==='tasks');
+}
+document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v)};
+$('#tsheet').onchange=e=>useTasks(e.target.value);
+
+/* ---- tasks module ---- */
+let T={rows:[],cols:[],map:{},q:'',fa:'',fp:''};
+const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['title',/summary|title|task|name|subject|description/i]];
+const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date'};
+function useTasks(name){
+  T.rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{defval:'',raw:true});
+  T.cols=Object.keys(T.rows[0]||{});T.map={};
+  const used=new Set();
+  GUESS.forEach(([k,re])=>{const c=T.cols.find(c=>!used.has(c)&&re.test(c))||'';T.map[k]=c;if(c)used.add(c)});
+  if(!T.map.title){const c=T.cols.find(c=>!used.has(c));T.map.title=c||''}
+  T.q='';T.fa='';T.fp='';$('#tq').value='';
+  buildBar();renderBoard();
+}
+const fmt=v=>v instanceof Date?v.toISOString().slice(0,10):String(v);
+const val=(r,k)=>T.map[k]?fmt(r[T.map[k]]):'';
+const isDone=s=>/done|closed|resolved|complete/i.test(s);
+function buildBar(){
+  const m=T.map,uniq=k=>[...new Set(T.rows.map(r=>val(r,k)||'(none)'))].sort();
+  $('#tfa').innerHTML='<option value="">All assignees</option>'+(m.assignee?uniq('assignee').map(v=>`<option>${esc(v)}</option>`).join(''):'');
+  $('#tfp').innerHTML='<option value="">All priorities</option>'+(m.priority?uniq('priority').map(v=>`<option>${esc(v)}</option>`).join(''):'');
+  $('#tmapbody').innerHTML=Object.keys(LBL).map(k=>`<label for="m_${k}">${LBL[k]}</label><select id="m_${k}" data-k="${k}"><option value="">(none)</option>${T.cols.map(c=>`<option ${m[k]===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`).join('');
+}
+$('#tmapbody').onchange=e=>{T.map[e.target.dataset.k]=e.target.value;T.fa=T.fp='';buildBar();renderBoard()};
+$('#tq').oninput=e=>{T.q=e.target.value;renderBoard()};
+$('#tfa').onchange=e=>{T.fa=e.target.value;renderBoard()};
+$('#tfp').onchange=e=>{T.fp=e.target.value;renderBoard()};
+const rank=s=>/backlog|open|to ?do|new/i.test(s)?0:/progress|doing|dev/i.test(s)?1:/review|test|qa|block|hold/i.test(s)?2:isDone(s)?3:1.5;
+const pcls=p=>/highest|critical|blocker|high|urgent/i.test(p)?'p-h':/med|normal/i.test(p)?'p-m':/low|minor|trivial/i.test(p)?'p-l':'p-n';
+function late(r){const v=T.map.due&&r[T.map.due];if(!v||isDone(val(r,'status')))return false;const d=v instanceof Date?v:new Date(v);return !isNaN(d)&&d<new Date()}
+function renderBoard(){
+  const m=T.map,q=T.q.toLowerCase();
+  if(!T.rows.length){$('#board').innerHTML='<div class="empty">No rows found in this sheet.</div>';$('#tstats').innerHTML='';return}
+  const list=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp));
+  const done=list.filter(([r])=>isDone(val(r,'status'))).length,lt=list.filter(([r])=>late(r)).length;
+  $('#tstats').innerHTML=[['Tasks',list.length,'shown'],['Open',list.length-done,'not done'],['Done',done,'completed'],['Overdue',lt,'past due date']].map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+  const st=m.status?[...new Set(T.rows.map(r=>val(r,'status')||'(no status)'))].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]):['All tasks'];
+  $('#board').innerHTML=st.map(s=>{
+    const cards=list.filter(([r])=>!m.status||(val(r,'status')||'(no status)')===s);
+    return `<div class="col" data-s="${esc(s)}"><h3><span>${esc(s)}</span><span>${cards.length}</span></h3>${cards.map(([r,i])=>{
+      const a=val(r,'assignee'),p=val(r,'priority'),d=val(r,'due');
+      return `<div class="tk" draggable="true" data-i="${i}" tabindex="0"><div class="k">${esc(val(r,'key'))}</div><div class="ti">${esc(val(r,'title')||'(untitled)')}</div><div class="ft">${p?`<span class="pr ${pcls(p)}">${esc(p)}</span>`:''}${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span>${esc(a)}`:''}${d?`<span class="${late(r)?'late':''}" style="margin-left:auto">${esc(d)}</span>`:''}</div></div>`}).join('')}</div>`}).join('');
+}
+const bd=$('#board');
+bd.ondragstart=e=>{const t=e.target.closest('.tk');if(t)e.dataTransfer.setData('text/plain',t.dataset.i)};
+bd.ondragover=e=>{const c=e.target.closest('.col');if(c){e.preventDefault();document.querySelectorAll('.col.over').forEach(x=>x.classList.remove('over'));c.classList.add('over')}};
+bd.ondragleave=e=>{if(!e.relatedTarget||!bd.contains(e.relatedTarget))document.querySelectorAll('.col.over').forEach(x=>x.classList.remove('over'))};
+bd.ondrop=e=>{
+  const c=e.target.closest('.col');if(!c||!T.map.status)return;e.preventDefault();
+  const i=e.dataTransfer.getData('text/plain');if(i==='')return;
+  T.rows[+i][T.map.status]=c.dataset.s==='(no status)'?'':c.dataset.s;renderBoard();
+};
+bd.onclick=e=>{const t=e.target.closest('.tk');if(t)openTask(+t.dataset.i)};
+bd.onkeydown=e=>{if(e.key==='Enter'){const t=e.target.closest('.tk');if(t)openTask(+t.dataset.i)}};
+function openTask(i){
+  const r=T.rows[i],m=T.map,d=$('#dlg');
+  const sts=m.status?[...new Set(T.rows.map(x=>val(x,'status')).filter(Boolean))]:[];
+  d.innerHTML=`<strong>${esc(val(r,'key'))} ${esc(val(r,'title'))}</strong>${sts.length?`<p><label>Status <select id="mv">${sts.map(s=>`<option ${s===val(r,'status')?'selected':''}>${esc(s)}</option>`).join('')}</select></label></p>`:''}<table>${T.cols.map(c=>`<tr><td>${esc(c)}</td><td>${esc(fmt(r[c]))}</td></tr>`).join('')}</table><button id="dx">Close</button>`;
+  d.showModal();
+  $('#dx').onclick=()=>d.close();
+  const mv=$('#mv');if(mv)mv.onchange=()=>{r[m.status]=mv.value;renderBoard()};
+}
+$('#texp').onclick=()=>{
+  const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(T.rows,{cellDates:true}),'Tasks');
+  XLSX.writeFile(w,'tasks-updated.xlsx');
+};
+</script>
+</body>
+</html>
