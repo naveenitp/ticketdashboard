@@ -107,9 +107,9 @@ details#tmap summary{cursor:pointer;padding:6px 10px;border:1px solid var(--line
 .sl.on{color:var(--acct);font-weight:600}
 .sl i{width:9px;height:9px;border-radius:50%;background:var(--d,var(--mute));flex:none}
 .sl b{margin-left:auto;font-weight:600;color:var(--mute)}
-#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,290px),1fr));gap:14px}
 #board>.empty{grid-column:1/-1}
-.tcw{position:relative;height:184px}
+.tcw{position:relative;height:var(--cardh,184px)}
 .tcw:hover,.tcw:focus-within{z-index:10}
 #board.anim .tcw{animation:rise .4s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--n,0)*30ms)}
 .tc{position:absolute;left:0;right:0;top:0;height:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--pc);border-radius:12px;padding:12px 14px;cursor:pointer;box-shadow:var(--sh);transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
@@ -119,7 +119,7 @@ details#tmap summary{cursor:pointer;padding:6px 10px;border:1px solid var(--line
 .late{color:color-mix(in srgb,var(--p0) 65%,var(--ink))!important;font-weight:600}
 .pr{padding:1px 8px;border-radius:5px;font-size:11px;font-weight:650}
 .p-h{background:color-mix(in srgb,var(--p0) 20%,transparent);color:color-mix(in srgb,var(--p0) 55%,var(--ink))}.p-m{background:color-mix(in srgb,var(--p1) 22%,transparent);color:color-mix(in srgb,var(--p1) 50%,var(--ink))}.p-l{background:color-mix(in srgb,var(--p2) 20%,transparent);color:color-mix(in srgb,var(--p2) 55%,var(--ink))}.p-n{background:color-mix(in srgb,var(--mute) 18%,transparent);color:var(--mute)}
-.tc-t{position:relative;flex:1 1 0;min-height:0;overflow:hidden;font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;transition:height .4s cubic-bezier(.2,.8,.2,1)}
+.tc-t{position:relative;flex:1 1 0;min-height:0;overflow:hidden;font-size:var(--cfs,15px);font-weight:600;line-height:1.4;overflow-wrap:anywhere;transition:height .4s cubic-bezier(.2,.8,.2,1)}
 .tc-t.fit{flex:1 0 auto;overflow:visible}
 .tc-t.clipped{flex:none;height:var(--ch)}
 .tc-t.clipped::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(transparent,var(--fade));pointer-events:none;transition:opacity .25s}
@@ -210,6 +210,29 @@ h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{f
 #app.sbc,#tlay.sbc{grid-template-columns:50px 1fr}
 .sbc>aside .sbt{transform:rotate(180deg)}
 .sbc>aside .sbi{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility 0s .3s}
+/* layout toggle + size */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:none;padding:6px 12px}
+.seg button.on{background:var(--accent);color:var(--onacc)}
+.sz{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+.sz input{width:110px;accent-color:var(--accent);padding:0;border:0;background:none;box-shadow:none;min-width:0!important;flex:none}
+:root[data-theme^="neu"] .seg button,:root[data-theme^="neu"] .sz input{box-shadow:none}
+/* long bars */
+#board.bars{grid-template-columns:1fr;gap:8px}
+#board.bars .tcw{height:var(--barh,56px)}
+.tb{flex-direction:row;align-items:center;gap:12px;padding:6px 14px;font-size:var(--bfs,14px)}
+.tb:hover,.tb:focus-within{transform:translateY(-2px)}
+.tb-k,.tb-m,.tb-p,.tb-who,.tb-s,.tb-head .dd,.tb .dd{flex:none}
+.tb-k{width:84px}.tb-m{width:104px}.tb-p{width:78px}.tb-who{width:150px;display:flex;align-items:center;gap:6px;min-width:0;color:var(--mute);font-size:12px}
+.tb-s{width:130px}.tb .dd{width:64px;text-align:right;font-size:12px}.tb .sv{width:130px;max-width:130px}
+.tb-who .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-t{flex:1;min-width:0;font-weight:600;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines,1);overflow-wrap:anywhere}
+.tb:hover .tb-t,.tb:focus-within .tb-t{display:block;overflow:visible;-webkit-line-clamp:unset}
+.tb .mod{display:inline-block;vertical-align:middle}
+.tb-head{display:flex;gap:12px;padding:0 14px 0 19px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tb-head .tb-t0{flex:1}
+.tb-head .dd{width:64px;text-align:right}
+@media(max-width:900px){.tb-m{display:none}.tb-head{display:none}.tb-who{width:auto}.tb-who .nm{display:none}.tb-p{width:auto}.tb-k{width:auto}}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
@@ -288,6 +311,8 @@ body.present .cv{height:340px}
       <div class="tbar">
         <input id="tq" type="search" placeholder="Search tasks" aria-label="Search tasks">
         <select id="tsort" aria-label="Sort"><option value="">Sort: sheet order</option><option value="prio">Sort: priority</option><option value="due">Sort: due date</option><option value="status">Sort: status</option></select>
+        <div class="seg" role="group" aria-label="Layout"><button id="lyC" class="on" title="Cards">▦ Cards</button><button id="lyB" title="Long bars">☰ Bars</button></div>
+        <label class="sz" title="Resize"><span>Size</span><input id="tsize" type="range" min="1" max="5" step="1" value="3" aria-label="Size"></label>
       </div>
       <div id="board"><div class="empty">Import a file or Google Sheet first. The Tasks tab reads any sheet with columns like Summary, Status, Assignee and Priority, including a Jira CSV export.</div></div>
     </div>
@@ -827,9 +852,17 @@ function renderBoard(anim){
   if(!T.rows.length){bd.innerHTML='<div class="empty">This sheet has no rows. Pick another sheet, or set the header row.</div>';renderMeta();return}
   const m=T.map,{sts,list,stOf}=tview();renderMeta();
   bd.classList.toggle('anim',!!anim);
-  bd.innerHTML=list.length?list.map(([r,i],n)=>{
+  bd.innerHTML=list.length?(tLayout==='bars'?BARHEAD:'')+list.map(([r,i],n)=>{
     const a=val(r,'assignee'),p=val(r,'priority'),d=val(r,'due'),cur=stOf(r),t=val(r,'title')||'(untitled)',k=val(r,'key'),mo=val(r,'module'),jb=jiraBase();
     const keyEl=k?(jb?`<a class="key" href="${esc(jb+encodeURIComponent(k))}" target="_blank" rel="noopener" title="Open in Jira">${esc(k)}</a>`:`<span class="key">${esc(k)}</span>`):'';
+    if(tLayout==='bars')return `<div class="tcw" style="--n:${Math.min(n,14)}"><div class="tc tb" tabindex="0" data-i="${i}" style="--sc:${sc(cur)};--pc:${pcol(p)}">
+      <span class="tb-k">${keyEl}</span><span class="tb-m">${mo?`<span class="mod" title="Module">${esc(mo)}</span>`:''}</span>
+      <div class="tb-t" title="${esc(t)}">${esc(t)}</div>
+      <span class="tb-p">${p?`<span class="pr ${pcls(p)}">${esc(p)}</span>`:''}</span>
+      <span class="tb-who">${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span><span class="nm" title="${esc(a)}">${esc(a)}</span>`:''}</span>
+      <span class="dd ${d&&late(r)?'late':''}">${d?esc(shortDate(d).replace('Due ','')):''}</span>
+      ${m.status?`<select class="sv" aria-label="Status">${sts.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+    </div></div>`;
     return `<div class="tcw" style="--n:${Math.min(n,14)}"><div class="tc" tabindex="0" data-i="${i}" style="--sc:${sc(cur)};--pc:${pcol(p)}">
       <div class="tc-top">${keyEl}${mo?`<span class="mod" title="Module">${esc(mo)}</span>`:''}${p?`<span class="pr ${pcls(p)}" style="margin-left:auto">${esc(p)}</span>`:''}</div>
       <div class="tc-t"><span>${esc(t)}</span></div>
@@ -1054,6 +1087,22 @@ $('#sample').onclick=()=>{
   src={kind:'sample',name:'Sample workbook',handle:null,gsId:'',gid:{},syncUrl:''};pending=[];
   wbReady();
 };
+/* ---------- layout (cards / long bars) and size ---------- */
+const BARHEAD='<div class="tb-head"><span class="tb-k">Ticket</span><span class="tb-m">Module</span><span class="tb-t0">Summary</span><span class="tb-p">Priority</span><span class="tb-who">Assignee</span><span class="dd">Due</span><span class="tb-s">Status</span></div>';
+const SZ={w:[220,260,300,360,440],h:[150,168,184,222,266],f:[13,14,15,16,18],bh:[40,48,56,70,86],bf:[12,13,14,15,17],bl:[1,1,1,2,2]};
+let tLayout=store.get('tib-layout')==='bars'?'bars':'cards',tSize=Math.min(5,Math.max(1,parseInt(store.get('tib-size'))||3));
+function applyLayout(){
+  const b=$('#board'),i=tSize-1,st=b.style;
+  b.classList.toggle('bars',tLayout==='bars');
+  st.setProperty('--cw',SZ.w[i]+'px');st.setProperty('--cardh',SZ.h[i]+'px');st.setProperty('--cfs',SZ.f[i]+'px');
+  st.setProperty('--barh',SZ.bh[i]+'px');st.setProperty('--bfs',SZ.bf[i]+'px');st.setProperty('--lines',SZ.bl[i]);
+  $('#lyC').classList.toggle('on',tLayout==='cards');$('#lyB').classList.toggle('on',tLayout==='bars');
+  $('#tsize').value=tSize;$('#tsize').title=(tLayout==='bars'?'Bar height':'Card size')+': '+tSize+' of 5';
+}
+$('#lyC').onclick=()=>{tLayout='cards';store.set('tib-layout','cards');applyLayout();renderBoard(true)};
+$('#lyB').onclick=()=>{tLayout='bars';store.set('tib-layout','bars');applyLayout();renderBoard(true)};
+$('#tsize').oninput=e=>{tSize=+e.target.value;store.set('tib-size',String(tSize));applyLayout();requestAnimationFrame(measureCards)};
+applyLayout();
 /* ---------- collapsible sidebars ---------- */
 document.querySelectorAll('.sbt').forEach(b=>{
   const box=$('#'+b.dataset.sb),key='tib-sb-'+b.dataset.sb;
