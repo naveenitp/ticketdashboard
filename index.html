@@ -259,6 +259,32 @@ h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{f
 @keyframes toastIn{from{opacity:0;transform:translateY(22px) scale(.96)}}
 @keyframes toastOut{to{opacity:0;transform:translateY(22px)}}
 #ndlg{max-width:640px}
+/* ticket detail (read-only view) */
+.dv-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 4px}
+.dv-f{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.dv-f small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.dv-f b{font-weight:600}
+.dv-desc{white-space:pre-wrap;line-height:1.55;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:210px;overflow:auto}
+.muted{color:var(--mute)}
+.tl-h{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
+.tl-h b{color:var(--ink)}
+.tl-bar{position:relative;height:8px;border-radius:99px;background:var(--accent2);margin:12px 0 10px}
+.tl-bar i{display:block;height:100%;border-radius:99px;background:var(--accent);animation:grow .8s cubic-bezier(.2,.8,.2,1)}
+.tl-bar b{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--accent);border:3px solid var(--solid);transition:left .6s}
+.tl-s{font-weight:650;font-size:13px;color:var(--mute)}
+.tl.bad .tl-bar i,.tl.bad .tl-bar b{background:var(--p0)}
+.tl.warn .tl-bar i,.tl.warn .tl-bar b{background:var(--p1)}
+.tl.ok .tl-bar i,.tl.ok .tl-bar b{background:var(--p2)}
+.tl.bad .tl-s{color:color-mix(in srgb,var(--p0) 60%,var(--ink))}
+.tl.warn .tl-s{color:color-mix(in srgb,var(--p1) 55%,var(--ink))}
+.tl.ok .tl-s{color:color-mix(in srgb,var(--p2) 55%,var(--ink))}
+@keyframes grow{from{width:0}}
+.dv-more{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;font-size:13px}
+.dv-more span:nth-child(odd){color:var(--mute)}
+.dl-in.sw{animation:dlFade .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes dlFade{from{opacity:0;transform:translateY(8px)}}
+.dl-grid textarea{width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;resize:vertical}
+:root[data-theme^="neu"] .dl-grid textarea{border-color:transparent;box-shadow:inset 3px 3px 7px var(--nd),inset -3px -3px 7px var(--nl)}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
@@ -800,14 +826,15 @@ function draw(ch,i){
 
 /* ---------- tasks ---------- */
 let T={rows:[],cols:[],map:{},meta:{colIdx:{},hdr:{},headerRow:1},sheet:'',q:'',fa:'',fp:'',fs:'',fm:'',fd:'',sort:''};
-const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['module',/module|component|area|epic|feature|project/i],['title',/summary|title|task|name|subject|description/i]];
-const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date',module:'Module'};
+const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['module',/module|component|area|epic|feature|project/i],['start',/^(?!.*\bby\b).*(start|created|begin|opened|reported)/i],['title',/summary|title|task|name|subject/i],['desc',/description|details|notes|body|comment/i]];
+const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date',start:'Start / created',module:'Module',desc:'Description'};
 function useTasks(name){
   const rd=readSheet(name,parseInt($('#throw').value)||0);
   $('#throw').placeholder=rd.hr?'Header row: '+rd.hr:'Header row';
   T.rows=rd.rows;T.cols=rd.cols;T.meta=rd;T.sheet=name;T.map={};
   const used=new Set();
   GUESS.forEach(([k,re])=>{const c=T.cols.find(c=>!used.has(c)&&re.test(c))||'';T.map[k]=c;if(c)used.add(c)});
+  if(!T.map.title&&T.map.desc){T.map.title=T.map.desc;T.map.desc=''}
   if(!T.map.title){const c=T.cols.find(c=>!used.has(c));T.map.title=c||''}
   T.q='';T.fa='';T.fp='';T.fs='';T.fm='';T.fd='';$('#tq').value='';
   buildBar();renderBoard(true);
@@ -863,14 +890,16 @@ function buildStatusColors(){
   });
 }
 const sc=s=>SC[s]||ST[rank(s)===0?0:rank(s)===3?3:rank(s)===2?2:1]||'#0f6fde';
-function dueKey(r){
-  const v=T.map.due&&r[T.map.due];
+function dateKeyOf(r,col){
+  const v=col&&r[col];
   if(v===''||v==null||v===false)return null;
   if(v instanceof Date)return ymd(v);
   const t=String(v).trim();
   if(/^\d{4}-\d{2}-\d{2}/.test(t))return t.slice(0,10);
   const d=new Date(t);return isNaN(d)?null:localKey(d);
 }
+function dueKey(r){return dateKeyOf(r,T.map.due)}
+const shortDay=k=>new Date(k).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const dnum=r=>{const k=dueKey(r);return k?Date.parse(k):9e15};
 const dueMatch=(r,m)=>{if(isDone(val(r,'status')))return false;const k=dueKey(r);if(!k)return false;return m==='over'?k<todayKey():k===todayKey()};
 function late(r){return dueMatch(r,'over')}
@@ -1042,9 +1071,46 @@ function closeDlg(d){
 });
 
 /* expanded task (editable) */
-let dIdx=-1,dShowEmpty=false;
-function openTask(i,from){dIdx=i;dShowEmpty=false;fillDlg();openDlg($('#dlg'),from)}
-function fillDlg(){
+let dIdx=-1,dShowEmpty=false,dMode='view';
+function openTask(i,from){dIdx=i;dShowEmpty=false;dMode='view';fillDlg();openDlg($('#dlg'),from)}
+function fillDlg(swap){dMode==='edit'?fillEdit(swap):fillView(swap)}
+function timelineHtml(r){
+  const m=T.map,due=dueKey(r),st=dateKeyOf(r,m.start),done=isDone(val(r,'status')),today=todayKey();
+  if(!due&&!st)return '<div class="muted">No dates in the sheet.</div>';
+  const day=k=>Date.parse(k)/864e5;
+  let note='',tone='',pct=null;
+  if(due){
+    const dd=Math.round(day(due)-day(today));
+    note=done?'Completed':dd<0?`${-dd} day${dd<-1?'s':''} overdue`:dd===0?'Due today':`${dd} day${dd>1?'s':''} left`;
+    tone=done?'ok':dd<0?'bad':dd===0?'warn':'';
+  }
+  if(st&&due){const span=day(due)-day(st);pct=span<=0?100:Math.max(0,Math.min(100,Math.round((day(today)-day(st))/span*100)))}
+  if(done&&pct!=null)pct=100;
+  return `<div class="tl ${tone}"><div class="tl-h"><span>${st?'Start · <b>'+shortDay(st)+'</b>':''}</span><span>${due?'Due · <b>'+shortDay(due)+'</b>':''}</span></div>${pct!=null?`<div class="tl-bar"><i style="width:${pct}%"></i><b style="left:${pct}%"></b></div>`:''}${note?`<div class="tl-s">${note}</div>`:''}</div>`;
+}
+function fillView(swap){
+  buildStatusColors();
+  const r=T.rows[dIdx],m=T.map;
+  const key=val(r,'key'),mo=val(r,'module'),t=val(r,'title')||'(untitled)',st=val(r,'status'),p=val(r,'priority'),a=val(r,'assignee'),desc=m.desc?fmt(r[m.desc]):'';
+  const shown=new Set([m.key,m.title,m.status,m.priority,m.assignee,m.module,m.desc,m.due,m.start].filter(Boolean));
+  const others=T.cols.filter(c=>!shown.has(c)&&r[c]!==''&&r[c]!=null);
+  const fact=(l,v)=>`<div class="dv-f"><small>${l}</small><b>${v}</b></div>`;
+  $('#dlg').innerHTML=`<div class="dl-in${swap?' sw':''}">
+    <div class="dl-hd"><div><div class="dl-k">${key?`<span class="key">${esc(key)}</span>`:''}</div><h3 class="dl-h">${esc(t)}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
+    <div class="dv-facts">
+      ${m.status?fact('Status',st?`<span class="sp2" style="--sc:${sc(st)}">${esc(st)}</span>`:'—'):''}
+      ${m.module?fact('Module',mo?esc(mo):'—'):''}
+      ${p?fact('Priority',`<span class="pr ${pcls(p)}">${esc(p)}</span>`):''}
+      ${a?fact('Assignee',esc(a)):''}
+    </div>
+    <h4 class="ah">Description</h4>
+    <div class="dv-desc">${desc?esc(desc):'<span class="muted">No description in the sheet.</span>'}</div>
+    <h4 class="ah">Timeline</h4>
+    ${timelineHtml(r)}
+    ${others.length?`<h4 class="ah">More details</h4><div class="dv-more">${others.map(c=>`<span>${esc(c)}</span><span>${esc(fmt(r[c]))}</span>`).join('')}</div>`:''}
+    <div class="dl-ft"><button class="primary" id="dedit">Edit</button><button data-close>Close</button></div></div>`;
+}
+function fillEdit(swap){
   const r=T.rows[dIdx],m=T.map;
   const sts=m.status?[...new Set(T.rows.map(x=>val(x,'status')).filter(Boolean))]:[];
   const prs=m.priority?[...new Set(T.rows.map(x=>val(x,'priority')).filter(Boolean))]:[];
@@ -1054,12 +1120,13 @@ function fillDlg(){
   const ctl=([c,ci])=>{
     const v=fmt(r[c]),opts=c===m.status?sts:c===m.priority?prs:null;
     if(opts){const list=[...new Set([...(c===m.status?[]:['']),...opts,v])];return `<select data-ci="${ci}">${list.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x===''?'(none)':esc(x)}</option>`).join('')}</select>`}
+    if(c===m.desc)return `<textarea data-ci="${ci}" rows="4">${esc(v)}</textarea>`;
     return `<input data-ci="${ci}" value="${esc(v)}">`;
   };
-  $('#dlg').innerHTML=`<div class="dl-in"><div class="dl-hd"><div><div class="dl-k">${esc(val(r,'key'))}${val(r,'module')?' · '+esc(val(r,'module')):''}</div><h3 class="dl-h">${esc(val(r,'title')||'(untitled)')}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
+  $('#dlg').innerHTML=`<div class="dl-in${swap?' sw':''}"><div class="dl-hd"><div><div class="dl-k">Editing · ${esc(val(r,'key'))}${val(r,'module')?' · '+esc(val(r,'module')):''}</div><h3 class="dl-h">${esc(val(r,'title')||'(untitled)')}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
     <div class="dl-grid">${vis.map(x=>`<label>${esc(x[0])}</label>${ctl(x)}`).join('')}</div>
     ${emptyN?`<button class="lnk" id="tgl">${dShowEmpty?'Hide':'Show'} ${emptyN} empty field${emptyN>1?'s':''}</button>`:''}
-    <div class="dl-ft"><span>Edits are written to the sheet</span><button class="primary" data-close>Done</button></div></div>`;
+    <div class="dl-ft"><span>Changes are saved to the sheet as you go</span><button class="primary" id="dback">Done</button></div></div>`;
 }
 $('#dlg').addEventListener('change',e=>{
   const t=e.target;if(t.dataset.ci==null)return;
@@ -1068,7 +1135,12 @@ $('#dlg').addEventListener('change',e=>{
   if(c===T.map.title)$('#dlg .dl-h').textContent=t.value||'(untitled)';
   buildBar();renderBoard();
 });
-$('#dlg').addEventListener('click',e=>{if(e.target.id==='tgl'){dShowEmpty=!dShowEmpty;fillDlg()}});
+$('#dlg').addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='tgl'){dShowEmpty=!dShowEmpty;fillDlg()}
+  if(id==='dedit'){dMode='edit';fillDlg(true)}
+  if(id==='dback'){dMode='view';fillDlg(true)}
+});
 
 /* Google Sheet sync setup */
 const GCODE=`function doPost(e){
@@ -1127,7 +1199,8 @@ $('#sample').onclick=()=>{
   for(let i=0;i<240;i++)d.push({OrderID:1000+i,Region:pk(reg),Category:pk(cat),Status:pk(st),Payment:rnd()<.07?'':pk(pay),Quantity:1+Math.floor(rnd()*5),Amount:Math.round(200+rnd()*2800),OrderDate:new Date(2026,Math.floor(rnd()*11),1+Math.floor(rnd()*27))});
   const people=['Asha','Ravi','Meera','Karan','Sneha'],stat=['To Do','In Progress','In Review','Done'],pri=['Highest','High','Medium','Low'],typ=['Bug','Story','Task'];
   const ttl=['Fix login timeout','Add export to CSV for the monthly finance report so the team can reconcile numbers without manual copying','Update pricing page','Refactor order API to remove the legacy endpoints and simplify error handling across all services','Write onboarding docs','Investigate slow dashboard on large datasets and capture a profile for the team','Migrate to new auth provider','Improve search relevance'];
-  const t=[];for(let i=0;i<28;i++)t.push({'Issue key':'PROJ-'+(101+i),Summary:ttl[i%8]+(i>=8?' ('+(Math.floor(i/8)+1)+')':''),Module:['Auth','Billing','Search','Dashboard','Mobile'][i%5],Type:typ[i%3],Status:stat[Math.floor(rnd()*4)],Priority:pri[Math.floor(rnd()*4)],Assignee:rnd()<.12?'':people[Math.floor(rnd()*5)],'Due date':rnd()<.1?'':(()=>{const b=new Date();b.setHours(0,0,0,0);return new Date(b.getFullYear(),b.getMonth(),b.getDate()+(i%6===0?0:Math.floor(rnd()*25)-12))})()});
+  const desc=['Users are logged out after a few minutes of inactivity. Extend the session timeout and add a silent token refresh so people are not interrupted mid-task.','Finance needs a CSV export of the monthly report. Include all filters, keep the column order, and make sure large reports do not time out.','Refresh the pricing page copy and tables with the new plans. Check the page on mobile and update the comparison section.','Remove the legacy endpoints from the order API and standardise error responses. Update the client apps and the API docs.','Write onboarding docs for new team members covering setup, access requests and the first-week checklist.','The dashboard is slow with large datasets. Capture a profile, find the slowest queries and agree a target load time.','Move sign-in to the new auth provider. Plan the migration, test with a pilot group and prepare a rollback.','Improve search ranking for short queries and typos. Review the top 50 failed searches and tune the weights.'];
+  const t=[];for(let i=0;i<28;i++){const b=new Date();b.setHours(0,0,0,0);const off=i%6===0?0:Math.floor(rnd()*25)-12,blank=rnd()<.1,ago=5+Math.floor(rnd()*16);t.push({'Issue key':'PROJ-'+(101+i),Summary:ttl[i%8]+(i>=8?' ('+(Math.floor(i/8)+1)+')':''),Description:desc[i%8],Module:['Auth','Billing','Search','Dashboard','Mobile'][i%5],Type:typ[i%3],Status:stat[Math.floor(rnd()*4)],Priority:pri[Math.floor(rnd()*4)],Assignee:rnd()<.12?'':people[Math.floor(rnd()*5)],Created:new Date(b.getFullYear(),b.getMonth(),b.getDate()+off-ago),'Due date':blank?'':new Date(b.getFullYear(),b.getMonth(),b.getDate()+off)})}
   wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d,{cellDates:true}),'Orders');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(t,{cellDates:true}),'Jira Tasks');
