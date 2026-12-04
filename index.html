@@ -233,6 +233,32 @@ h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{f
 .tb-head .tb-t0{flex:1}
 .tb-head .dd{width:64px;text-align:right}
 @media(max-width:900px){.tb-m{display:none}.tb-head{display:none}.tb-who{width:auto}.tb-who .nm{display:none}.tb-p{width:auto}.tb-k{width:auto}}
+/* deadlines: dashboard lists, bell, toast */
+.dlg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin-bottom:14px}
+.dlc{border-top:4px solid var(--tone)}
+.dlc .th{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dlc .th strong{font-size:16px}
+.dlc .th small{color:var(--mute)}
+.cnt{min-width:28px;text-align:center;padding:1px 10px;border-radius:99px;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--tone) 22%,transparent);color:color-mix(in srgb,var(--tone) 55%,var(--ink))}
+.dll{max-height:290px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.dli{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--tone);cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.dli:hover{transform:translateX(3px);box-shadow:var(--sh)}
+.dli .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.dli small{color:var(--mute);white-space:nowrap}
+.late-d{font-size:12px;font-weight:700;white-space:nowrap;color:color-mix(in srgb,var(--tone) 60%,var(--ink))}
+.sp2{font-size:11px;font-weight:650;padding:1px 8px;border-radius:99px;white-space:nowrap;background:color-mix(in srgb,var(--sc) 16%,transparent);color:color-mix(in srgb,var(--sc) 55%,var(--ink))}
+.bell{position:relative}
+.bb{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
+.bb.warn{background:#f5a524;color:#1a1200}
+.bell.ring{animation:ring .9s ease 2}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}}
+.toast{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;align-items:center;gap:12px;max-width:min(440px,calc(100vw - 36px));padding:12px 14px;background:var(--solid);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--p0);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.35);animation:toastIn .45s cubic-bezier(.2,.8,.2,1)}
+.toast.out{animation:toastOut .3s forwards}
+.toast .ti{font-size:20px}
+.toast .dl-k{margin-top:1px}
+@keyframes toastIn{from{opacity:0;transform:translateY(22px) scale(.96)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(22px)}}
+#ndlg{max-width:640px}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
@@ -261,6 +287,7 @@ body.present .cv{height:340px}
     <button id="gs">Google Sheet</button>
     <button id="open" class="primary">Import file</button>
     <button id="clear" hidden title="Remove the imported data from this browser">Clear data</button>
+    <button id="bell" class="bell" hidden aria-label="Deadline alerts">🔔<span id="bellb" class="bb" hidden></span></button>
     <button id="appear">Appearance</button>
     <button id="present">Present</button>
     <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.ods" hidden>
@@ -303,6 +330,7 @@ body.present .cv{height:340px}
       <select id="tfa" aria-label="Assignee"></select>
       <select id="tfp" aria-label="Priority"></select>
       <select id="tfm" aria-label="Module" hidden></select>
+      <select id="tfd" aria-label="Due date" hidden><option value="">Any due date</option><option value="over">Overdue</option><option value="today">Due today</option></select>
       <details id="tmap"><summary>Map columns</summary><div id="tmapbody"></div></details>
       <button id="texp">Export sheet</button>
       </div>
@@ -322,6 +350,8 @@ body.present .cv{height:340px}
 <dialog id="dlg"></dialog>
 <dialog id="sdlg"></dialog>
 <dialog id="adlg"></dialog>
+<dialog id="ndlg"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -579,7 +609,7 @@ function wbReady(){
   const d=pool.find(n=>n!==tg)||pool[0];
   $('#sheet').value=d;$('#tsheet').value=tg||pool[0];
   $('#sub').textContent=`${src.name} · ${names.length} sheet${names.length>1?'s':''} · saved in this browser`;
-  useSheet(d);useTasks($('#tsheet').value);setView(view);updateSync();
+  useSheet(d);useTasks($('#tsheet').value);setView(view);updateSync();updateBell();showToast();
 }
 function setView(v){
   view=v;
@@ -625,7 +655,7 @@ function setData(data,c){
   charts=cols.filter(c=>info[c].good&&!info[c].empty).slice(0,4).map(c=>({col:c,type:'bar'}));
   if(!charts.length)charts=cols.filter(c=>!info[c].empty).slice(0,2).map(c=>({col:c,type:'bar'}));
   $('#side').hidden=false;$('#main').style.gridColumn='';
-  $('#main').innerHTML='<div id="tix"></div><div class="kpis" id="kpis"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div>';
+  $('#main').innerHTML='<div id="dl"></div><div id="tix"></div><div class="kpis" id="kpis"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div>';
   drawFields();renderDash(true);
 }
 function analyze(){
@@ -635,7 +665,7 @@ function analyze(){
     const uniq=new Set(vals.map(v=>v instanceof Date?+v:v)).size;
     let type='cat',fn=r=>{const v=String(r[c]).trim();return v===''?'(blank)':v};
     if(vals.length&&vals.every(v=>v instanceof Date)){
-      type='date';fn=r=>r[c] instanceof Date?r[c].toISOString().slice(0,7):'(blank)';
+      type='date';fn=r=>r[c] instanceof Date?ymd(r[c]).slice(0,7):'(blank)';
     }else if(vals.length&&vals.every(v=>typeof v==='number')){
       type='num';
       if(uniq<=15)fn=r=>r[c]===''?'(blank)':String(r[c]);
@@ -673,7 +703,7 @@ function counts(c){
   }
   e.blank=blank;return e;
 }
-function gotoStatus(st){T.fs=st;T.q='';$('#tq').value='';setView('tasks')}
+function gotoStatus(st){T.fs=st;T.fd='';$('#tfd').value='';T.q='';$('#tq').value='';setView('tasks')}
 function renderTix(){
   const el=$('#tix');if(!el)return;
   const m=T.map;
@@ -717,7 +747,7 @@ function renderDash(first){
     const c=e.target.dataset.c;if(c!=null)toggle(c,e.target.dataset.v);
   };
   Object.values(inst).forEach(i=>i.destroy());inst={};
-  renderTix();
+  renderDeadlines();renderTix();
   const g=$('#grid');
   if(!charts.length){g.innerHTML='<div class="empty">Tick a field on the left to add a chart.</div>';return}
   g.innerHTML=charts.map((ch,i)=>`<div class="card ch" style="--n:${i}"><div class="hd"><div><strong title="${esc(ch.col)}">${esc(ch.col)}</strong><small id="cs${i}"></small></div>
@@ -769,7 +799,7 @@ function draw(ch,i){
 }
 
 /* ---------- tasks ---------- */
-let T={rows:[],cols:[],map:{},meta:{colIdx:{},hdr:{},headerRow:1},sheet:'',q:'',fa:'',fp:'',fs:'',fm:'',sort:''};
+let T={rows:[],cols:[],map:{},meta:{colIdx:{},hdr:{},headerRow:1},sheet:'',q:'',fa:'',fp:'',fs:'',fm:'',fd:'',sort:''};
 const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['module',/module|component|area|epic|feature|project/i],['title',/summary|title|task|name|subject|description/i]];
 const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date',module:'Module'};
 function useTasks(name){
@@ -779,10 +809,14 @@ function useTasks(name){
   const used=new Set();
   GUESS.forEach(([k,re])=>{const c=T.cols.find(c=>!used.has(c)&&re.test(c))||'';T.map[k]=c;if(c)used.add(c)});
   if(!T.map.title){const c=T.cols.find(c=>!used.has(c));T.map.title=c||''}
-  T.q='';T.fa='';T.fp='';T.fs='';T.fm='';$('#tq').value='';
+  T.q='';T.fa='';T.fp='';T.fs='';T.fm='';T.fd='';$('#tq').value='';
   buildBar();renderBoard(true);
 }
-const fmt=v=>v instanceof Date?v.toISOString().slice(0,10):String(v==null?'':v);
+const pad2=n=>String(n).padStart(2,'0');
+const localKey=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const ymd=d=>localKey(new Date(d.getTime()+30*60000));
+const todayKey=()=>localKey(new Date());
+const fmt=v=>v instanceof Date?ymd(v):String(v==null?'':v);
 const val=(r,k)=>T.map[k]?fmt(r[T.map[k]]):'';
 const isDone=s=>/done|closed|resolved|complete/i.test(s);
 function buildBar(){
@@ -791,14 +825,16 @@ function buildBar(){
   $('#tfp').innerHTML='<option value="">All priorities</option>'+(m.priority?uniq('priority').map(v=>`<option>${esc(v)}</option>`).join(''):'');
   $('#tfm').innerHTML='<option value="">All modules</option>'+(m.module?uniq('module').map(v=>`<option>${esc(v)}</option>`).join(''):'');
   $('#tfm').hidden=!m.module;
+  $('#tfd').hidden=!m.due;$('#tfd').value=T.fd||'';
   $('#tfa').value=T.fa;$('#tfp').value=T.fp;$('#tfm').value=T.fm||'';
   $('#tmapbody').innerHTML=Object.keys(LBL).map(k=>`<label for="m_${k}" style="font-size:12px;color:var(--mute)">${LBL[k]}</label><select id="m_${k}" data-k="${k}"><option value="">(none)</option>${T.cols.map(c=>`<option ${m[k]===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`).join('');
 }
-$('#tmapbody').onchange=e=>{T.map[e.target.dataset.k]=e.target.value;T.fa=T.fp=T.fs=T.fm='';buildBar();renderBoard(true)};
+$('#tmapbody').onchange=e=>{T.map[e.target.dataset.k]=e.target.value;T.fa=T.fp=T.fs=T.fm=T.fd='';buildBar();renderBoard(true)};
 $('#tq').oninput=e=>{T.q=e.target.value;renderBoard()};
 $('#tfa').onchange=e=>{T.fa=e.target.value;renderBoard(true)};
 $('#tfp').onchange=e=>{T.fp=e.target.value;renderBoard(true)};
 $('#tfm').onchange=e=>{T.fm=e.target.value;renderBoard(true)};
+$('#tfd').onchange=e=>{T.fd=e.target.value;renderBoard(true)};
 const jiraBase=()=>{let b=(store.get('tib-jira')||'').trim().replace(/\/+$/,'');if(!b)return '';if(!/\/browse$/.test(b))b+='/browse';return b+'/'};
 $('#jira').value=store.get('tib-jira')||'';
 $('#jira').onchange=e=>{store.set('tib-jira',e.target.value.trim());renderBoard()};
@@ -827,18 +863,28 @@ function buildStatusColors(){
   });
 }
 const sc=s=>SC[s]||ST[rank(s)===0?0:rank(s)===3?3:rank(s)===2?2:1]||'#0f6fde';
-const dnum=r=>{const v=T.map.due&&r[T.map.due];if(!v)return 9e15;const d=v instanceof Date?v:new Date(v);return isNaN(d)?9e15:+d};
-function late(r){const v=T.map.due&&r[T.map.due];if(!v||isDone(val(r,'status')))return false;const d=v instanceof Date?v:new Date(v);return !isNaN(d)&&d<new Date()}
+function dueKey(r){
+  const v=T.map.due&&r[T.map.due];
+  if(v===''||v==null||v===false)return null;
+  if(v instanceof Date)return ymd(v);
+  const t=String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(t))return t.slice(0,10);
+  const d=new Date(t);return isNaN(d)?null:localKey(d);
+}
+const dnum=r=>{const k=dueKey(r);return k?Date.parse(k):9e15};
+const dueMatch=(r,m)=>{if(isDone(val(r,'status')))return false;const k=dueKey(r);if(!k)return false;return m==='over'?k<todayKey():k===todayKey()};
+function late(r){return dueMatch(r,'over')}
 function tview(){
   buildStatusColors();
   const m=T.map,q=T.q.toLowerCase(),stOf=r=>val(r,'status')||'(no status)';
-  const base=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp)&&(!T.fm||(val(r,'module')||'(none)')===T.fm));
+  const base=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp)&&(!T.fm||(val(r,'module')||'(none)')===T.fm)&&(!T.fd||dueMatch(r,T.fd)));
   const sts=m.status?[...new Set(T.rows.map(stOf))].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]):[];
   let list=T.fs?base.filter(([r])=>stOf(r)===T.fs):base;
   if(T.sort){const k=T.sort==='prio'?r=>prank(val(r,'priority')):T.sort==='due'?dnum:r=>rank(stOf(r));list=[...list].sort((a,b)=>k(a[0])-k(b[0]))}
   return{base,sts,list,stOf};
 }
 function renderMeta(){
+  updateBell();
   if(!T.rows.length){$('#tstats').innerHTML='';$('#schips').innerHTML='';$('#tprog').innerHTML='';return}
   const m=T.map,{base,sts,list,stOf}=tview();
   const done=list.filter(([r])=>isDone(val(r,'status'))).length,lt=list.filter(([r])=>late(r)).length,pct=list.length?Math.round(done/list.length*100):0;
@@ -890,7 +936,7 @@ bd.onkeydown=e=>{if(e.key==='Enter'&&e.target.classList.contains('tc'))openTask(
 /* ---------- editing + write-back ---------- */
 function coerce(col,txt){
   const s=T.rows.find(r=>r[col]!==''&&r[col]!=null),t=s&&s[col];
-  if(t instanceof Date){if(txt.trim()==='')return '';const d=new Date(txt);return isNaN(d)?txt:d}
+  if(t instanceof Date){if(txt.trim()==='')return '';const m=txt.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/),d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(txt);return isNaN(d)?txt:d}
   if(typeof t==='number'){if(txt.trim()==='')return '';return isNaN(+txt)?txt:+txt}
   return txt;
 }
@@ -901,8 +947,9 @@ function setCell(i,col,v){
   writeCell(T.sheet,r.__row,ci,v);
   if(T.sheet===dashSheet)dashStale=true;
   pending=pending.filter(e=>!(e.sheet===T.sheet&&e.row===r.__row&&e.col===ci));
-  pending.push({sheet:T.sheet,row:r.__row,col:ci,header:T.meta.hdr[col]||'',headerRow:T.meta.headerRow,value:v instanceof Date?v.toISOString().slice(0,10):v});
+  pending.push({sheet:T.sheet,row:r.__row,col:ci,header:T.meta.hdr[col]||'',headerRow:T.meta.headerRow,value:v instanceof Date?ymd(v):v});
   if(src.kind==='gsheet'&&src.syncUrl)flushGs();else updateSync();
+  renderDeadlines();updateBell();if($('#ndlg').open)fillNotify();
 }
 function setStatus(i,v){
   setCell(i,T.map.status,v==='(no status)'?'':v);
@@ -950,7 +997,7 @@ async function saveAll(){
 }
 function updateSync(note){
   const el=$('#sync'),sv=$('#save'),sb=$('#syncbtn');
-  if(!wb){el.hidden=sv.hidden=sb.hidden=true;$('#clear').hidden=$('#refresh').hidden=true;return}
+  if(!wb){$('#bell').hidden=true;el.hidden=sv.hidden=sb.hidden=true;$('#clear').hidden=$('#refresh').hidden=true;return}
   $('#clear').hidden=false;$('#refresh').hidden=src.kind!=='gsheet';persistWb();
   const n=pending.length,gs=src.kind==='gsheet';let t,cls='ok';
   el.hidden=false;sb.hidden=!gs;sb.textContent=src.syncUrl?'Sync settings':'Set up sync';
@@ -987,7 +1034,7 @@ function closeDlg(d){
   const a=d.animate([{transform:'none',opacity:1},{transform:`translate(${o.x}px,${o.y}px) scale(.3)`,opacity:0}],{duration:dur(260),easing:'cubic-bezier(.5,0,1,.6)',fill:'forwards'});
   a.onfinish=()=>{d.close();a.cancel();d.classList.remove('closing')};
 }
-['dlg','sdlg','adlg'].forEach(id=>{
+['dlg','sdlg','adlg','ndlg'].forEach(id=>{
   const d=$('#'+id);let down=false;
   d.addEventListener('mousedown',e=>{down=e.target===d});
   d.addEventListener('click',e=>{if((e.target===d&&down)||e.target.closest('[data-close]'))closeDlg(d)});
@@ -1077,16 +1124,85 @@ $('#sample').onclick=()=>{
   const reg=['North','South','East','West'],cat=['Laptops','Phones','Tablets','Monitors','Accessories'],st=['Delivered','Shipped','Pending','Returned'],pay=['Card','UPI','Cash','Wallet'];
   let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,pk=a=>a[Math.floor(rnd()**1.4*a.length)];
   const d=[];
-  for(let i=0;i<240;i++)d.push({OrderID:1000+i,Region:pk(reg),Category:pk(cat),Status:pk(st),Payment:rnd()<.07?'':pk(pay),Quantity:1+Math.floor(rnd()*5),Amount:Math.round(200+rnd()*2800),OrderDate:new Date(Date.UTC(2026,Math.floor(rnd()*11),1+Math.floor(rnd()*27)))});
+  for(let i=0;i<240;i++)d.push({OrderID:1000+i,Region:pk(reg),Category:pk(cat),Status:pk(st),Payment:rnd()<.07?'':pk(pay),Quantity:1+Math.floor(rnd()*5),Amount:Math.round(200+rnd()*2800),OrderDate:new Date(2026,Math.floor(rnd()*11),1+Math.floor(rnd()*27))});
   const people=['Asha','Ravi','Meera','Karan','Sneha'],stat=['To Do','In Progress','In Review','Done'],pri=['Highest','High','Medium','Low'],typ=['Bug','Story','Task'];
   const ttl=['Fix login timeout','Add export to CSV for the monthly finance report so the team can reconcile numbers without manual copying','Update pricing page','Refactor order API to remove the legacy endpoints and simplify error handling across all services','Write onboarding docs','Investigate slow dashboard on large datasets and capture a profile for the team','Migrate to new auth provider','Improve search relevance'];
-  const t=[];for(let i=0;i<28;i++)t.push({'Issue key':'PROJ-'+(101+i),Summary:ttl[i%8]+(i>=8?' ('+(Math.floor(i/8)+1)+')':''),Module:['Auth','Billing','Search','Dashboard','Mobile'][i%5],Type:typ[i%3],Status:stat[Math.floor(rnd()*4)],Priority:pri[Math.floor(rnd()*4)],Assignee:rnd()<.12?'':people[Math.floor(rnd()*5)],'Due date':rnd()<.1?'':new Date(Date.UTC(2026,10+Math.floor(rnd()*3),1+Math.floor(rnd()*28)))});
+  const t=[];for(let i=0;i<28;i++)t.push({'Issue key':'PROJ-'+(101+i),Summary:ttl[i%8]+(i>=8?' ('+(Math.floor(i/8)+1)+')':''),Module:['Auth','Billing','Search','Dashboard','Mobile'][i%5],Type:typ[i%3],Status:stat[Math.floor(rnd()*4)],Priority:pri[Math.floor(rnd()*4)],Assignee:rnd()<.12?'':people[Math.floor(rnd()*5)],'Due date':rnd()<.1?'':(()=>{const b=new Date();b.setHours(0,0,0,0);return new Date(b.getFullYear(),b.getMonth(),b.getDate()+(i%6===0?0:Math.floor(rnd()*25)-12))})()});
   wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d,{cellDates:true}),'Orders');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(t,{cellDates:true}),'Jira Tasks');
   src={kind:'sample',name:'Sample workbook',handle:null,gsId:'',gid:{},syncUrl:''};pending=[];
   wbReady();
 };
+/* ---------- deadlines: overdue and due today ---------- */
+function deadlines(){
+  const over=[],now=[],today=todayKey();
+  if(!T.map.due)return{over,now};
+  T.rows.forEach((r,i)=>{
+    if(isDone(val(r,'status')))return;
+    const k=dueKey(r);if(!k)return;
+    if(k<today)over.push([r,i,k]);else if(k===today)now.push([r,i,k]);
+  });
+  over.sort((a,b)=>a[2]<b[2]?-1:a[2]>b[2]?1:0);
+  return{over,now};
+}
+function dlItems(list,tone){
+  if(!list.length)return `<div class="empty" style="padding:14px">${tone==='over'?'Nothing overdue. Nice work.':'Nothing due today.'}</div>`;
+  const today=Date.parse(todayKey());
+  return list.map(([r,i,k])=>{
+    const dd=Math.round((today-Date.parse(k))/864e5),st=val(r,'status'),a=val(r,'assignee'),key=val(r,'key'),t=val(r,'title')||'(untitled)';
+    return `<button class="dli" data-i="${i}" style="--tone:var(--${tone==='over'?'p0':'p1'});--sc:${sc(st||'(no status)')}">${key?`<span class="key">${esc(key)}</span>`:''}<span class="t" title="${esc(t)}">${esc(t)}</span>${a?`<small>${esc(a)}</small>`:''}<span class="late-d">${tone==='over'?dd+' day'+(dd>1?'s':'')+' late':'Due today'}</span>${st?`<span class="sp2">${esc(st)}</span>`:''}</button>`;
+  }).join('');
+}
+function renderDeadlines(){
+  const el=$('#dl');if(!el)return;
+  if(!T.rows.length||!T.map.due){el.innerHTML='';return}
+  buildStatusColors();
+  const {over,now}=deadlines();
+  const panel=(cls,title,sub,list,tone,fd)=>`<div class="card dlc ${cls}" style="--tone:var(--${tone})"><div class="th"><strong>${title}</strong><span class="cnt">${list.length}</span><small>${sub}</small><button class="lnk" data-fd="${fd}" style="margin-left:auto">Open in Tasks</button></div><div class="dll">${dlItems(list,fd==='over'?'over':'today')}</div></div>`;
+  el.innerHTML=`<div class="dlg2">${panel('od','Overdue','timeline crossed',over,'p0','over')}${panel('td','Due today','timeline ends today',now,'p1','today')}</div>`;
+}
+function gotoDue(fd){T.fd=fd;T.fs='';T.q='';$('#tq').value='';$('#tfd').value=fd;setView('tasks')}
+$('#main').addEventListener('click',e=>{
+  const it=e.target.closest('.dli');if(it){openTask(+it.dataset.i,it);return}
+  const f=e.target.closest('[data-fd]');if(f)gotoDue(f.dataset.fd);
+});
+function updateBell(){
+  const b=$('#bell');if(!b)return;
+  if(!wb||!T.rows.length||!T.map.due){b.hidden=true;return}
+  const {over,now}=deadlines(),n=over.length+now.length,bb=$('#bellb');
+  b.hidden=false;bb.textContent=n;bb.hidden=!n;bb.className='bb'+(over.length?'':' warn');
+  b.title=n?`${over.length} overdue, ${now.length} due today`:'No overdue or due-today tickets';
+}
+function fillNotify(){
+  buildStatusColors();
+  const {over,now}=deadlines();
+  $('#ndlg').innerHTML=`<div class="dl-in"><div class="dl-hd"><div><h3 class="dl-h">Deadline alerts</h3><div class="dl-k">${esc(todayKey())} · ${over.length} overdue · ${now.length} due today</div></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
+    <h4 class="ah">Overdue (${over.length})</h4><div class="dll" style="--tone:var(--p0)">${dlItems(over,'over')}</div>
+    <h4 class="ah">Due today (${now.length})</h4><div class="dll">${dlItems(now,'today')}</div>
+    <div class="dl-ft"><button class="lnk" data-fd="over">Open overdue in Tasks</button><button class="primary" data-close>Close</button></div></div>`;
+}
+function openNotify(from){fillNotify();openDlg($('#ndlg'),from)}
+$('#bell').onclick=e=>openNotify(e.currentTarget);
+$('#ndlg').addEventListener('click',e=>{
+  const it=e.target.closest('.dli');if(it){openTask(+it.dataset.i,it);return}
+  const f=e.target.closest('[data-fd]');if(f){closeDlg($('#ndlg'));gotoDue(f.dataset.fd)}
+});
+let toastT;
+function hideToast(){const t=$('#toast');if(t.hidden)return;clearTimeout(toastT);t.classList.add('out');setTimeout(()=>{t.hidden=true;t.classList.remove('out')},300)}
+function showToast(){
+  if(!wb||!T.map.due)return;
+  const {over,now}=deadlines();if(!over.length&&!now.length)return;
+  const t=$('#toast'),parts=[over.length?over.length+' overdue':'',now.length?now.length+' due today':''].filter(Boolean).join(' · ');
+  t.innerHTML=`<span class="ti">${over.length?'⚠️':'🔔'}</span><div><b>${parts}</b><div class="dl-k">Timeline alerts for ${esc(T.sheet)}</div></div><button class="primary" id="tview">View</button><button class="dl-x" id="tdis" aria-label="Dismiss">✕</button>`;
+  t.classList.remove('out');t.hidden=false;
+  const b=$('#bell');b.classList.remove('ring');void b.offsetWidth;b.classList.add('ring');
+  clearTimeout(toastT);toastT=setTimeout(hideToast,15000);
+}
+$('#toast').addEventListener('click',e=>{
+  if(e.target.id==='tview'){hideToast();openNotify($('#bell'))}
+  if(e.target.id==='tdis')hideToast();
+});
 /* ---------- layout (cards / long bars) and size ---------- */
 const BARHEAD='<div class="tb-head"><span class="tb-k">Ticket</span><span class="tb-m">Module</span><span class="tb-t0">Summary</span><span class="tb-p">Priority</span><span class="tb-who">Assignee</span><span class="dd">Due</span><span class="tb-s">Status</span></div>';
 const SZ={w:[220,260,300,360,440],h:[150,168,184,222,266],f:[13,14,15,16,18],bh:[40,48,56,70,86],bf:[12,13,14,15,17],bl:[1,1,1,2,2]};
@@ -1158,7 +1274,7 @@ function applyUi(u){
 async function clearAll(){
   const n=pending.length;
   if(!confirm('Clear the imported data from this browser?'+(n?`\n\nYou have ${n} change${n>1?'s':''} that ${n>1?'are':'is'} not saved to the file or sheet yet, and ${n>1?'they':'it'} will be lost.`:'')))return;
-  clearTimeout(tW);clearTimeout(tU);
+  clearTimeout(tW);clearTimeout(tU);hideToast();
   Object.values(inst).forEach(i=>i.destroy());inst={};
   wb=null;src={kind:'',name:'',handle:null,gsId:'',gid:{},syncUrl:''};pending=[];confirmed=false;
   rows=[];cols=[];info={};charts=[];filters={};dashSheet='';dashStale=false;
