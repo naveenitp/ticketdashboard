@@ -67,6 +67,7 @@ main{padding:16px;min-width:0}
 .kpi b{display:block;font-size:30px;font-weight:650;letter-spacing:-.5px}
 .kpi small{color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:center;color:var(--mute)}
+.chips:empty{display:none}
 .chip{background:var(--accent2);color:var(--acct);border-radius:99px;padding:3px 10px;font-size:12px;cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:14px}
 .ch{display:flex;flex-direction:column;animation:rise .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--n,0)*70ms)}
@@ -327,6 +328,7 @@ body.present .cv{height:340px}
     <h2>Fields</h2>
     <p>Tick a column to add a count chart.</p>
     <label class="f"><input type="checkbox" id="hide" checked> <span>Hide empty values</span></label>
+    <button class="lnk" id="autoch" title="Go back to the automatically chosen charts">Reset to auto charts</button>
     <div id="fields" style="margin-top:6px"></div>
     </div>
   </aside>
@@ -678,11 +680,32 @@ function setData(data,c){
   rows=data;cols=c;filters={};
   if(!cols.length||!rows.length){emptyDash();return}
   analyze();dashStale=false;
-  charts=cols.filter(c=>info[c].good&&!info[c].empty).slice(0,4).map(c=>({col:c,type:'bar'}));
-  if(!charts.length)charts=cols.filter(c=>!info[c].empty).slice(0,2).map(c=>({col:c,type:'bar'}));
+  charts=autoCharts();
   $('#side').hidden=false;$('#main').style.gridColumn='';
-  $('#main').innerHTML='<div id="dl"></div><div id="tix"></div><div class="kpis" id="kpis"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div>';
+  $('#main').innerHTML='<div id="dl"></div><div id="tix"></div><div class="chips" id="chips"></div><div class="grid" id="grid"></div>';
   drawFields();renderDash(true);
+}
+/* pick up to four useful charts: short category columns first, skipping IDs, free text and near-empty columns */
+function autoCharts(){
+  const n=rows.length||1,pat=/status|priority|assignee|owner|type|module|component|category|region|state|stage|team|severity|resolution|project|sprint|epic|label/i;
+  const scored=cols.map((c,i)=>{
+    const f=info[c];if(f.empty)return[c,-1,i];
+    const vals=rows.map(r=>r[c]).filter(v=>v!==''&&v!=null),fill=vals.length/n,u=f.uniq;
+    const len=vals.reduce((a,v)=>a+String(v).length,0)/(vals.length||1),idLike=n>10&&u>=n*.9;
+    if(fill<.15)return[c,-1,i];
+    let sc=-1;
+    if(f.type==='cat'){if(u>=2&&len<=40&&!idLike)sc=u<=8?100:u<=15?85:u<=30?60:35}
+    else if(f.type==='date'){if(u>=2)sc=45}
+    else if(f.type==='num'){if(u>=2&&!idLike)sc=u<=15?65:30}
+    if(sc>0){if(pat.test(c))sc+=40;sc*=.5+fill/2}
+    return[c,sc,i];
+  });
+  const pick=scored.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).slice(0,4);
+  if(pick.length<4){
+    const have=new Set(pick.map(x=>x[0]));
+    scored.filter(x=>!have.has(x[0])&&!info[x[0]].empty).slice(0,4-pick.length).forEach(x=>pick.push(x));
+  }
+  return pick.sort((a,b)=>a[2]-b[2]).map(x=>({col:x[0],type:info[x[0]].type==='date'?'line':'bar'}));
 }
 function analyze(){
   info={};
@@ -712,6 +735,7 @@ $('#fields').onchange=e=>{
   else{charts=charts.filter(x=>x.col!==c);delete filters[c]}
   renderDash();
 };
+$('#autoch').onclick=()=>{if(!rows.length)return;charts=autoCharts();filters={};drawFields();renderDash()};
 $('#hide').onchange=e=>{hideEmpty=e.target.checked;if(rows.length){drawFields();renderDash()}};
 function filteredRows(skip){
   const f=Object.entries(filters).filter(([k,s])=>k!==skip&&s.size);
@@ -761,13 +785,10 @@ function renderTix(){
 }
 function toggle(c,v){const s=filters[c]||(filters[c]=new Set());s.has(v)?s.delete(v):s.add(v);renderDash()}
 function renderDash(first){
-  if(!$('#kpis'))return;
+  if(!$('#chips'))return;
   persistUi();
-  const fr=filteredRows(),shown=cols.filter(c=>!(hideEmpty&&info[c].empty)).length;
-  $('#kpis').innerHTML=[['Rows',fr.length.toLocaleString(),rows.length!==fr.length?'of '+rows.length.toLocaleString()+' total':'in this sheet'],['Columns',shown,hideEmpty&&shown<cols.length?(cols.length-shown)+' empty hidden':'fields'],['Charts',charts.length,'on this page']]
-    .map(k=>`<div class="card kpi"><small>${k[0]}</small><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
   const fl=Object.entries(filters).filter(([,s])=>s.size);
-  $('#chips').innerHTML=fl.length?fl.flatMap(([c,s])=>[...s].map(v=>`<span class="chip" data-c="${esc(c)}" data-v="${esc(v)}">${esc(c)}: ${esc(v)} ✕</span>`)).join('')+'<button id="clr">Clear filters</button>':'<span>Click a bar or slice to filter every chart.</span>';
+  $('#chips').innerHTML=fl.length?fl.flatMap(([c,s])=>[...s].map(v=>`<span class="chip" data-c="${esc(c)}" data-v="${esc(v)}">${esc(c)}: ${esc(v)} ✕</span>`)).join('')+'<button id="clr">Clear filters</button>':'';
   $('#chips').onclick=e=>{
     if(e.target.id==='clr'){filters={};renderDash();return}
     const c=e.target.dataset.c;if(c!=null)toggle(c,e.target.dataset.v);
