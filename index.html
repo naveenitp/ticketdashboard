@@ -53,8 +53,8 @@ header .hc .sync{font-size:12px;border-radius:99px;padding:4px 12px}
 .sync.warn::before{color:#ffd166}.sync.busy::before{color:#9ad1ff}
 
 /* dashboard */
-#app{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 84px)}
-aside{background:var(--panel);border-right:1px solid var(--line);padding:14px;overflow:auto}
+#app{--sbw:222px;display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 84px);transition:grid-template-columns .3s cubic-bezier(.2,.8,.2,1)}
+aside{position:relative;background:var(--panel);border-right:1px solid var(--line);padding:14px;overflow:hidden auto}
 aside h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px;font-weight:650}
 aside p{margin:0 0 10px;color:var(--mute);font-size:12px}
 .f{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;user-select:none}
@@ -86,8 +86,9 @@ main{padding:16px;min-width:0}
 
 /* tasks */
 #tasks{padding:0}
-#tlay{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 84px)}
-#tside{background:var(--panel);border-right:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:8px;align-content:start}
+#tlay{--sbw:232px;display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 84px);transition:grid-template-columns .3s cubic-bezier(.2,.8,.2,1)}
+#tside{background:var(--panel);border-right:1px solid var(--line);padding:14px}
+#tside .sbi{display:flex;flex-direction:column;gap:8px}
 #tside h2{margin:10px 0 0}
 #tside h2:first-child{margin-top:0}
 #tside select,#tside input{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
@@ -204,13 +205,18 @@ h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{f
 .sp{display:inline-flex;flex:none;border-radius:6px;overflow:hidden;border:1px solid rgba(128,128,128,.4)}
 .sp i{display:block;width:12px;height:22px}
 .sw.fb{font-size:15px}
+.sbt{position:absolute;top:10px;right:10px;width:28px;height:28px;padding:0;line-height:1;font-size:18px;border-radius:8px;z-index:2;display:grid;place-items:center;transition:transform .3s}
+.sbi{min-width:var(--sbw);padding-top:34px;transition:opacity .25s .05s}
+#app.sbc,#tlay.sbc{grid-template-columns:50px 1fr}
+.sbc>aside .sbt{transform:rotate(180deg)}
+.sbc>aside .sbi{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility 0s .3s}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
 body.present #app{grid-template-columns:1fr}
 body.present .cv{height:340px}
 
-@media(max-width:760px){#app,#tlay{grid-template-columns:1fr}aside,#tside{border-right:0;border-bottom:1px solid var(--line);max-height:240px}header{padding:10px 14px}}
+@media(max-width:760px){#app,#tlay,#app.sbc,#tlay.sbc{grid-template-columns:1fr}aside,#tside{border-right:0;border-bottom:1px solid var(--line);max-height:240px;transition:max-height .3s}.sbc>aside{max-height:50px}.sbi{min-width:0}header{padding:10px 14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -240,10 +246,13 @@ body.present .cv{height:340px}
 
 <div id="app">
   <aside id="side" hidden>
+    <button class="sbt" data-sb="app" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button>
+    <div class="sbi">
     <h2>Fields</h2>
     <p>Tick a column to add a count chart.</p>
     <label class="f"><input type="checkbox" id="hide" checked> <span>Hide empty values</span></label>
     <div id="fields" style="margin-top:6px"></div>
+    </div>
   </aside>
   <main id="main" style="grid-column:1/-1">
     <div id="drop">
@@ -257,6 +266,8 @@ body.present .cv{height:340px}
 <section id="tasks" hidden>
   <div id="tlay">
     <aside id="tside">
+      <button class="sbt" data-sb="tlay" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button>
+      <div class="sbi">
       <h2>Source</h2>
       <select id="tsheet" hidden aria-label="Tasks sheet" title="Tasks sheet"></select>
       <input id="throw" type="number" min="1" hidden placeholder="Header row" title="Header row (leave blank to auto-detect)">
@@ -271,6 +282,7 @@ body.present .cv{height:340px}
       <select id="tfm" aria-label="Module" hidden></select>
       <details id="tmap"><summary>Map columns</summary><div id="tmapbody"></div></details>
       <button id="texp">Export sheet</button>
+      </div>
     </aside>
     <div id="tmain">
       <div class="tbar">
@@ -641,6 +653,7 @@ function renderTix(){
   const el=$('#tix');if(!el)return;
   const m=T.map;
   if(!T.rows.length||!m.status){el.innerHTML='';return}
+  buildStatusColors();
   const stOf=r=>val(r,'status')||'(no status)',cnt=new Map();
   T.rows.forEach(r=>{const k=stOf(r);cnt.set(k,(cnt.get(k)||0)+1)});
   const sts=[...cnt.keys()].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]),tot=T.rows.length;
@@ -657,7 +670,7 @@ function renderTix(){
   el.onclick=e=>{const b=e.target.closest('.stile');if(b)gotoStatus(b.dataset.s)};
   const ink=css('--mute'),grid=css('--grid'),hov=(ev,els)=>{ev.native.target.style.cursor=els.length?'pointer':'default'};
   const center={id:'ct',afterDraw(c){const a=c.chartArea,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2,ctx=c.ctx;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=css('--ink');ctx.font='700 28px '+Chart.defaults.font.family;ctx.fillText(tot,x,y-8);ctx.fillStyle=css('--mute');ctx.font='12px '+Chart.defaults.font.family;ctx.fillText('tickets',x,y+16);ctx.restore()}};
-  inst.t1=new Chart($('#tx1'),{type:'doughnut',data:{labels:sts,datasets:[{data:sts.map(s=>cnt.get(s)),backgroundColor:sts.map(sc),borderColor:css('--solid'),borderWidth:2}]},plugins:[center],
+  inst.t1=new Chart($('#tx1'),{type:'doughnut',data:{labels:sts,datasets:[{data:sts.map(s=>cnt.get(s)),backgroundColor:sts.map(sc),borderColor:css('--solid'),borderWidth:2}]},plugins:[center,valueLabels],
     options:{maintainAspectRatio:false,cutout:'64%',animation:{duration:700,easing:'easeOutQuart'},onHover:hov,onClick:(ev,els)=>{if(els.length)gotoStatus(sts[els[0].index])},plugins:{legend:{position:'right',labels:{color:ink,boxWidth:10}}}}});
   if(mods.length){
     inst.t2=new Chart($('#tx2'),{type:'bar',data:{labels:mods,datasets:sts.map(s=>({label:s,backgroundColor:sc(s),borderRadius:3,maxBarThickness:42,data:mods.map(md=>T.rows.filter(r=>stOf(r)===s&&(val(r,'module')||'(no module)')===md).length)}))},
@@ -683,15 +696,27 @@ function renderDash(first){
   const g=$('#grid');
   if(!charts.length){g.innerHTML='<div class="empty">Tick a field on the left to add a chart.</div>';return}
   g.innerHTML=charts.map((ch,i)=>`<div class="card ch" style="--n:${i}"><div class="hd"><div><strong title="${esc(ch.col)}">${esc(ch.col)}</strong><small id="cs${i}"></small></div>
-    <select data-i="${i}" aria-label="Chart type">${[['bar','Column'],['hbar','Bar'],['donut','Donut'],['line','Line']].map(([v,l])=>`<option value="${v}" ${ch.type===v?'selected':''}>${l}</option>`).join('')}</select>
+    <select data-i="${i}" aria-label="Chart type">${[['bar','Column'],['hbar','Bar'],['donut','Donut'],['pie','Pie'],['line','Line']].map(([v,l])=>`<option value="${v}" ${ch.type===v?'selected':''}>${l}</option>`).join('')}</select>
     <button data-x="${i}" aria-label="Remove chart">✕</button></div><div class="cv"><canvas id="c${i}"></canvas></div></div>`).join('');
   g.onchange=e=>{if(e.target.dataset.i!=null){charts[+e.target.dataset.i].type=e.target.value;renderDash()}};
   g.onclick=e=>{const x=e.target.dataset.x;if(x!=null){const c=charts[+x].col;charts.splice(+x,1);delete filters[c];drawFields();renderDash()}};
   charts.forEach((ch,i)=>draw(ch,i));
 }
 const valueLabels={id:'vl',afterDatasetsDraw(c){
-  if(c.config.type==='doughnut')return;
-  const h=c.options.indexAxis==='y',ctx=c.ctx,meta=c.getDatasetMeta(0);
+  const t=c.config.type,ctx=c.ctx,meta=c.getDatasetMeta(0);
+  if(t==='doughnut'||t==='pie'){
+    const d=c.data.datasets[0],tot=d.data.reduce((a,b)=>a+b,0)||1,W=[255,255,255,1];
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 11px '+Chart.defaults.font.family;
+    meta.data.forEach((el,i)=>{
+      const f=d.data[i]/tot;if(f<.06||el.hidden)return;
+      const a=(el.startAngle+el.endAngle)/2,r=(el.innerRadius+el.outerRadius)/2;
+      const bc=over(parseC(Array.isArray(d.backgroundColor)?d.backgroundColor[i]:d.backgroundColor)||[128,128,128,1],W);
+      ctx.fillStyle=cr(W,bc)>=cr([11,15,26,1],bc)?'#ffffff':'#0b0f1a';
+      ctx.fillText(Math.round(f*100)+'%',el.x+Math.cos(a)*r,el.y+Math.sin(a)*r);
+    });
+    ctx.restore();return;
+  }
+  const h=c.options.indexAxis==='y';
   ctx.save();ctx.fillStyle=css('--ink');ctx.font='600 11px '+Chart.defaults.font.family;
   ctx.textAlign=h?'left':'center';ctx.textBaseline=h?'middle':'bottom';
   meta.data.forEach((el,i)=>ctx.fillText(c.data.datasets[0].data[i],h?el.x+5:el.x,h?el.y:el.y-5));
@@ -702,13 +727,14 @@ function draw(ch,i){
   $('#cs'+i).textContent='count of rows'+(hideEmpty&&e.blank?' · '+e.blank+' empty hidden':'');
   const sel=filters[ch.col]&&filters[ch.col].size?filters[ch.col]:null;
   const ink=css('--mute'),grid=css('--grid'),bar=css('--bar'),pal=[1,2,3,4,5,6,7,8].map(n=>css('--c'+n));
-  const donut=ch.type==='donut',line=ch.type==='line',h=ch.type==='hbar';
-  const bg=labels.map((l,k)=>{const c=donut?pal[k%8]:bar;return !sel||sel.has(l)?c:c+'44'});
+  const pie=ch.type==='pie',donut=ch.type==='donut'||pie,line=ch.type==='line',h=ch.type==='hbar';
+  const dc=donut?distinct(labels.length):[];
+  const bg=labels.map((l,k)=>{const c=donut?(/^Other \(/.test(l)?'#98a2b3':dc[k]):bar;return !sel||sel.has(l)?c:c+'44'});
   inst[i]=new Chart($('#c'+i),{
-    type:donut?'doughnut':line?'line':'bar',
-    data:{labels,datasets:[{data,backgroundColor:bg,borderColor:line?bar:donut?css('--panel'):undefined,borderWidth:line||donut?2:0,borderRadius:donut||line?0:5,fill:false,tension:.3,pointRadius:line?4:0,maxBarThickness:46}]},
+    type:pie?'pie':donut?'doughnut':line?'line':'bar',
+    data:{labels,datasets:[{data,backgroundColor:bg,borderColor:line?bar:donut?css('--solid'):undefined,borderWidth:line||donut?2:0,borderRadius:donut||line?0:5,fill:false,tension:.3,pointRadius:line?4:0,maxBarThickness:46}]},
     plugins:[valueLabels],
-    options:{maintainAspectRatio:false,indexAxis:h?'y':'x',animation:{duration:650,easing:'easeOutQuart'},
+    options:{maintainAspectRatio:false,cutout:pie?0:donut?'58%':undefined,indexAxis:h?'y':'x',animation:{duration:650,easing:'easeOutQuart'},
       layout:{padding:{top:donut?0:20,right:h?30:8}},
       onClick:(ev,els)=>{if(els.length){const l=labels[els[0].index];if(!/^Other \(/.test(l))toggle(ch.col,l)}},
       onHover:(ev,els)=>{ev.native.target.style.cursor=els.length?'pointer':'default'},
@@ -757,10 +783,29 @@ const rank=s=>/backlog|open|to ?do|new/i.test(s)?0:/progress|doing|dev/i.test(s)
 const pcls=p=>/highest|critical|blocker|high|urgent/i.test(p)?'p-h':/med|normal/i.test(p)?'p-m':/low|minor|trivial/i.test(p)?'p-l':'p-n';
 const prank=p=>/highest|critical|blocker/i.test(p)?0:/high|urgent/i.test(p)?1:/med|normal/i.test(p)?2:/low|minor|trivial/i.test(p)?3:4;
 const pcol=p=>PC[prank(p)]||'#98a2b3';
-const sc=s=>{const r=rank(s);return ST[r===0?0:r===3?3:r===2?2:1]||'#0f6fde'};
+const hslHex=(h,sat,l)=>{sat/=100;l/=100;const k=n=>(n+h/30)%12,a=sat*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')};
+/* n clearly different colours: the theme palette first, then generated hues */
+function distinct(n){
+  if(document.documentElement.dataset.theme==='bw')return Array.from({length:n},(_,i)=>hslHex(0,0,n<2?15:Math.round(10+i*(80/(n-1)))));
+  const out=[1,2,3,4,5,6,7,8].map(i=>css('--c'+i)).filter(c=>parseC(c));
+  const pn=parseC(css('--panel'))||[255,255,255,1],dark=lum(pn)<.25;
+  for(let i=out.length;i<n;i++)out.push(hslHex((i*137.508+20)%360,66,dark?64:46));
+  return out.slice(0,n);
+}
+let SC={};
+function buildStatusColors(){
+  SC={};const used=new Set(),extra=distinct(14);let xi=0;
+  [...new Set(T.rows.map(r=>val(r,'status')||'(no status)'))].sort((a,b)=>rank(a)-rank(b)).forEach(s=>{
+    const r=rank(s);let c=ST[r===0?0:r===3?3:r===2?2:1]||'#0f6fde';
+    while(used.has(c)&&xi<extra.length)c=extra[xi++];
+    used.add(c);SC[s]=c;
+  });
+}
+const sc=s=>SC[s]||ST[rank(s)===0?0:rank(s)===3?3:rank(s)===2?2:1]||'#0f6fde';
 const dnum=r=>{const v=T.map.due&&r[T.map.due];if(!v)return 9e15;const d=v instanceof Date?v:new Date(v);return isNaN(d)?9e15:+d};
 function late(r){const v=T.map.due&&r[T.map.due];if(!v||isDone(val(r,'status')))return false;const d=v instanceof Date?v:new Date(v);return !isNaN(d)&&d<new Date()}
 function tview(){
+  buildStatusColors();
   const m=T.map,q=T.q.toLowerCase(),stOf=r=>val(r,'status')||'(no status)';
   const base=T.rows.map((r,i)=>[r,i]).filter(([r])=>(!q||Object.values(r).some(v=>fmt(v).toLowerCase().includes(q)))&&(!T.fa||(val(r,'assignee')||'(none)')===T.fa)&&(!T.fp||(val(r,'priority')||'(none)')===T.fp)&&(!T.fm||(val(r,'module')||'(none)')===T.fm));
   const sts=m.status?[...new Set(T.rows.map(stOf))].map((s,i)=>[s,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]):[];
@@ -1009,6 +1054,13 @@ $('#sample').onclick=()=>{
   src={kind:'sample',name:'Sample workbook',handle:null,gsId:'',gid:{},syncUrl:''};pending=[];
   wbReady();
 };
+/* ---------- collapsible sidebars ---------- */
+document.querySelectorAll('.sbt').forEach(b=>{
+  const box=$('#'+b.dataset.sb),key='tib-sb-'+b.dataset.sb;
+  const apply=c=>{box.classList.toggle('sbc',c);b.setAttribute('aria-expanded',String(!c));b.title=c?'Expand sidebar':'Collapse sidebar';b.setAttribute('aria-label',b.title)};
+  apply(store.get(key)==='1');
+  b.onclick=()=>{const c=!box.classList.contains('sbc');store.set(key,c?'1':'0');apply(c);setTimeout(measureCards,340)};
+});
 /* ---------- keep data after refresh (IndexedDB) ---------- */
 const DROP=$('#main').innerHTML,BOARD0=$('#board').innerHTML,SUB0=$('#sub').textContent;
 const idb={
