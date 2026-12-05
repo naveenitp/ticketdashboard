@@ -196,7 +196,7 @@ a.key:hover{text-decoration:underline}
 :root[data-theme^="neu"] .tc{border-left:5px solid var(--pc)}
 :root[data-theme^="neu"] aside,:root[data-theme^="neu"] #tside{border-color:transparent;box-shadow:6px 0 14px rgba(163,177,198,.45)}
 :root[data-theme^="neu"] .pb{box-shadow:inset 2px 2px 4px var(--nd),inset -2px -2px 4px var(--nl);background:transparent}
-h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{font-family:var(--hfont)}
+h1,h2,h3,.kpi b,.stile b,.tabs button,#drop h2,.th strong,.ch .hd strong{font-family:var(--hfont)}
 /* appearance dialog */
 #adlg{max-width:660px}
 .ah{margin:16px 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -282,10 +282,16 @@ h1,h2,h3,.kpi b,.stile b,.dl-h,.tabs button,#drop h2,.th strong,.ch .hd strong{f
 @keyframes grow{from{width:0}}
 .dv-more{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;font-size:13px}
 .dv-more span:nth-child(odd){color:var(--mute)}
-.dl-in.sw{animation:dlFade .22s cubic-bezier(.2,.8,.2,1)}
+.dl-in.swp{animation:dlFade .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes dlFade{from{opacity:0;transform:translateY(8px)}}
 .dl-grid textarea{width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;resize:vertical}
 :root[data-theme^="neu"] .dl-grid textarea{border-color:transparent;box-shadow:inset 3px 3px 7px var(--nd),inset -3px -3px 7px var(--nl)}
+.dl-h{font-family:var(--font);font-size:18px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
+.dl-grid{align-items:start}
+.dl-grid label{padding-top:9px;overflow-wrap:anywhere}
+.dl-grid input,.dl-grid select,.dl-grid textarea{min-width:0;font:inherit}
+.dl-hd>div{min-width:0}
+.dl-ft .lnk{padding:0}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
@@ -1116,7 +1122,7 @@ function fillView(swap){
   const shown=new Set([m.key,m.title,m.status,m.priority,m.assignee,m.module,m.desc,m.due,m.start].filter(Boolean));
   const others=T.cols.filter(c=>!shown.has(c)&&r[c]!==''&&r[c]!=null);
   const fact=(l,v)=>`<div class="dv-f"><small>${l}</small><b>${v}</b></div>`;
-  $('#dlg').innerHTML=`<div class="dl-in${swap?' sw':''}">
+  $('#dlg').innerHTML=`<div class="dl-in${swap?' swp':''}">
     <div class="dl-hd"><div><div class="dl-k">${key?`<span class="key">${esc(key)}</span>`:''}</div><h3 class="dl-h">${esc(t)}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
     <div class="dv-facts">
       ${m.status?fact('Status',st?`<span class="sp2" style="--sc:${sc(st)}">${esc(st)}</span>`:'—'):''}
@@ -1144,7 +1150,7 @@ function fillEdit(swap){
     if(c===m.desc)return `<textarea data-ci="${ci}" rows="4">${esc(v)}</textarea>`;
     return `<input data-ci="${ci}" value="${esc(v)}">`;
   };
-  $('#dlg').innerHTML=`<div class="dl-in${swap?' sw':''}"><div class="dl-hd"><div><div class="dl-k">Editing · ${esc(val(r,'key'))}${val(r,'module')?' · '+esc(val(r,'module')):''}</div><h3 class="dl-h">${esc(val(r,'title')||'(untitled)')}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
+  $('#dlg').innerHTML=`<div class="dl-in${swap?' swp':''}"><div class="dl-hd"><div><div class="dl-k">${esc(['Editing',val(r,'key'),val(r,'module')].filter(Boolean).join(' · '))}</div><h3 class="dl-h">${esc(val(r,'title')||'(untitled)')}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
     <div class="dl-grid">${vis.map(x=>`<label>${esc(x[0])}</label>${ctl(x)}`).join('')}</div>
     ${emptyN?`<button class="lnk" id="tgl">${dShowEmpty?'Hide':'Show'} ${emptyN} empty field${emptyN>1?'s':''}</button>`:''}
     <div class="dl-ft"><span>Changes are saved to the sheet as you go</span><button class="primary" id="dback">Done</button></div></div>`;
