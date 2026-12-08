@@ -853,14 +853,14 @@ function draw(ch,i){
 
 /* ---------- tasks ---------- */
 let T={rows:[],cols:[],map:{},meta:{colIdx:{},hdr:{},headerRow:1},sheet:'',q:'',fa:'',fp:'',fs:'',fm:'',fd:'',sort:''};
-const GUESS=[['key',/^(issue ?key|key|id|ticket( ?(id|no|number))?|#)$/i],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['module',/module|component|area|epic|feature|project/i],['start',/^(?!.*\bby\b).*(start|created|begin|opened|reported)/i],['title',/summary|title|task|name|subject/i],['desc',/description|details|notes|body|comment/i]];
-const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Key / ID',due:'Due date',start:'Start / created',module:'Module',desc:'Description'};
+const GUESS=[['key',[/jira(?!.*(status|state|assign|priority|date|comment|remark|desc))/i,/^(issue ?key|key|ticket( ?(id|no\.?|number))?|issue ?(id|no\.?|number)|id|#)$/i,/^(?!.*desc)(?!.*freshdesk).*(ticket|issue).*(no\b|number|id\b|key|#)/i]],['status',/status|state|stage/i],['assignee',/assign|owner/i],['priority',/priority|severity/i],['due',/due|deadline|target/i],['module',/module|component|area|epic|feature|project/i],['start',/^(?!.*\bby\b).*(start|created|begin|opened|reported)/i],['title',/summary|title|task|name|subject/i],['desc',/description|details|notes|body|comment/i]];
+const LBL={title:'Title',status:'Status',assignee:'Assignee',priority:'Priority',key:'Jira ticket no',due:'Due date',start:'Start / created',module:'Module',desc:'Description'};
 function useTasks(name){
   const rd=readSheet(name,parseInt($('#throw').value)||0);
   $('#throw').placeholder=rd.hr?'Header row: '+rd.hr:'Header row';
   T.rows=rd.rows;T.cols=rd.cols;T.meta=rd;T.sheet=name;T.map={};
   const used=new Set();
-  GUESS.forEach(([k,re])=>{const c=T.cols.find(c=>!used.has(c)&&re.test(c))||'';T.map[k]=c;if(c)used.add(c)});
+  GUESS.forEach(([k,re])=>{let c='';for(const x of (Array.isArray(re)?re:[re])){c=T.cols.find(c=>!used.has(c)&&x.test(c))||'';if(c)break}T.map[k]=c;if(c)used.add(c)});
   if(!T.map.title&&T.map.desc){T.map.title=T.map.desc;T.map.desc=''}
   if(!T.map.title){const c=T.cols.find(c=>!used.has(c));T.map.title=c||''}
   T.q='';T.fa='';T.fp='';T.fs='';T.fm='';T.fd='';$('#tq').value='';
@@ -917,6 +917,16 @@ function buildStatusColors(){
   });
 }
 const sc=s=>SC[s]||ST[rank(s)===0?0:rank(s)===3?3:rank(s)===2?2:1]||'#0f6fde';
+function keyInfo(r){
+  const raw=val(r,'key').trim();if(!raw)return null;
+  if(/^https?:\/\//i.test(raw)){const m=raw.match(/\/browse\/([^/?#]+)/)||raw.match(/([A-Za-z][A-Za-z0-9]+-\d+)/);return{label:m?m[1]:raw.replace(/^https?:\/\//,'').slice(0,24),href:raw}}
+  const jb=jiraBase(),num=/^\d+$/.test(raw);
+  return{label:num?'#'+raw:raw,href:jb&&!num?jb+encodeURIComponent(raw):''};
+}
+function keyChip(r){
+  const k=keyInfo(r);if(!k)return '';
+  return k.href?`<a class="key" href="${esc(k.href)}" target="_blank" rel="noopener" title="Open in Jira">${esc(k.label)}</a>`:`<span class="key" title="Jira ticket no">${esc(k.label)}</span>`;
+}
 function dateKeyOf(r,col){
   const v=col&&r[col];
   if(v===''||v==null||v===false)return null;
@@ -956,7 +966,7 @@ function renderBoard(anim){
   bd.classList.toggle('anim',!!anim);
   bd.innerHTML=list.length?(tLayout==='bars'?BARHEAD:'')+list.map(([r,i],n)=>{
     const a=val(r,'assignee'),p=val(r,'priority'),d=val(r,'due'),cur=stOf(r),t=val(r,'title')||'(untitled)',k=val(r,'key'),mo=val(r,'module'),jb=jiraBase();
-    const keyEl=k?(jb?`<a class="key" href="${esc(jb+encodeURIComponent(k))}" target="_blank" rel="noopener" title="Open in Jira">${esc(k)}</a>`:`<span class="key">${esc(k)}</span>`):'';
+    const keyEl=keyChip(r);
     if(tLayout==='bars')return `<div class="tcw" style="--n:${Math.min(n,14)}"><div class="tc tb" tabindex="0" data-i="${i}" style="--sc:${sc(cur)};--pc:${pcol(p)}">
       <span class="tb-k">${keyEl}</span><span class="tb-m">${mo?`<span class="mod" title="Module">${esc(mo)}</span>`:''}</span>
       <div class="tb-t" title="${esc(t)}">${esc(t)}</div>
@@ -1123,7 +1133,7 @@ function fillView(swap){
   const others=T.cols.filter(c=>!shown.has(c)&&r[c]!==''&&r[c]!=null);
   const fact=(l,v)=>`<div class="dv-f"><small>${l}</small><b>${v}</b></div>`;
   $('#dlg').innerHTML=`<div class="dl-in${swap?' swp':''}">
-    <div class="dl-hd"><div><div class="dl-k">${key?`<span class="key">${esc(key)}</span>`:''}</div><h3 class="dl-h">${esc(t)}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
+    <div class="dl-hd"><div><div class="dl-k">${keyChip(r)}</div><h3 class="dl-h">${esc(t)}</h3></div><button class="dl-x" data-close aria-label="Close">✕</button></div>
     <div class="dv-facts">
       ${m.status?fact('Status',st?`<span class="sp2" style="--sc:${sc(st)}">${esc(st)}</span>`:'—'):''}
       ${m.module?fact('Module',mo?esc(mo):'—'):''}
@@ -1250,7 +1260,7 @@ function dlItems(list,tone){
   if(!list.length)return `<div class="empty" style="padding:14px">${tone==='over'?'Nothing overdue. Nice work.':'Nothing due today.'}</div>`;
   const today=Date.parse(todayKey());
   return list.map(([r,i,k])=>{
-    const dd=Math.round((today-Date.parse(k))/864e5),st=val(r,'status'),a=val(r,'assignee'),key=val(r,'key'),t=val(r,'title')||'(untitled)';
+    const dd=Math.round((today-Date.parse(k))/864e5),st=val(r,'status'),a=val(r,'assignee'),key=(keyInfo(r)||{}).label||'',t=val(r,'title')||'(untitled)';
     return `<button class="dli" data-i="${i}" style="--tone:var(--${tone==='over'?'p0':'p1'});--sc:${sc(st||'(no status)')}">${key?`<span class="key">${esc(key)}</span>`:''}<span class="t" title="${esc(t)}">${esc(t)}</span>${a?`<small>${esc(a)}</small>`:''}<span class="late-d">${tone==='over'?dd+' day'+(dd>1?'s':'')+' late':'Due today'}</span>${st?`<span class="sp2">${esc(st)}</span>`:''}</button>`;
   }).join('');
 }
@@ -1366,7 +1376,7 @@ function applyUi(u){
   }
   if(u.tsheet&&wb.SheetNames.includes(u.tsheet)){
     $('#tsheet').value=u.tsheet;$('#throw').value=u.throw||'';useTasks(u.tsheet);
-    if(u.map){Object.keys(u.map).forEach(k=>{if(u.map[k]===''||T.cols.includes(u.map[k]))T.map[k]=u.map[k]});buildBar()}
+    if(u.map){Object.keys(u.map).forEach(k=>{if(u.map[k]&&T.cols.includes(u.map[k]))T.map[k]=u.map[k]});buildBar()}
     T.sort=u.sort||'';$('#tsort').value=T.sort;renderBoard(true);
   }
   setView(u.view||'dash');
