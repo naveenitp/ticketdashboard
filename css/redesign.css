@@ -1,0 +1,22 @@
+/* v2 shell: loaded after styles.css, works with every theme */
+:root{--r:16px}
+header{position:sticky;top:0;z-index:30;padding:10px 24px;-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px)}
+.tabs{background:color-mix(in srgb,var(--hfg) 14%,transparent);border-radius:99px;padding:4px;gap:2px;margin:0 auto 0 14px}
+.tabs button{border:0;border-radius:99px;padding:7px 20px}
+.tabs button:hover{border-color:transparent}
+.tabs button.on{background:var(--hprim);color:var(--hprimfg);border-color:transparent}
+#app,#tlay{gap:6px}
+aside,#tside{margin:14px 0 14px 14px;border:1px solid var(--line);border-radius:var(--r);height:fit-content;min-height:0}
+main,#tmain{padding:20px 24px}
+.card,.stile,.dli,dialog{border-radius:var(--r)}
+.card{padding:18px 20px}
+.tc:not(.tb){border-left:1px solid var(--line);border-top:5px solid var(--pc);border-radius:var(--r)}
+.tc.tb{border-radius:12px}
+.grid,.dlg2,.tcharts{gap:18px}
+#board{gap:18px}
+.tbar{padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.seg{border-radius:99px}.seg button{padding:6px 14px}
+.pr,.key,.mod,.sp2,.cnt{border-radius:99px}
+button,select{border-radius:10px}
+h1{font-size:20px;letter-spacing:-.3px}
+@media(max-width:760px){main,#tmain{padding:14px}aside,#tside{margin:10px 10px 0}}
