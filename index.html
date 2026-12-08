@@ -292,6 +292,14 @@ h1,h2,h3,.kpi b,.stile b,.tabs button,#drop h2,.th strong,.ch .hd strong{font-fa
 .dl-grid input,.dl-grid select,.dl-grid textarea{min-width:0;font:inherit}
 .dl-hd>div{min-width:0}
 .dl-ft .lnk{padding:0}
+.tc-m{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute)}
+.tc-m .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-m .dd{flex:none;font-size:12px}
+.tc-top .mod{flex:0 1 auto;min-width:0;max-width:100%}
+.tc-top .pr{flex:none}
+.tc-f{margin-top:8px}
+.tc-f .key{font-size:12px;padding:3px 9px;margin-right:auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-f .sv{margin-left:auto}
 /* present mode */
 body.present{font-size:15px}
 body.present #side,body.present .ch .hd select,body.present .ch .hd button,body.present #sample,body.present #gs,body.present #open,body.present #hrow,body.present #throw,body.present #texp,body.present #tmap,body.present #save,body.present #syncbtn,body.present #clear,body.present #refresh{display:none!important}
@@ -976,9 +984,10 @@ function renderBoard(anim){
       ${m.status?`<select class="sv" aria-label="Status">${sts.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
     </div></div>`;
     return `<div class="tcw" style="--n:${Math.min(n,14)}"><div class="tc" tabindex="0" data-i="${i}" style="--sc:${sc(cur)};--pc:${pcol(p)}">
-      <div class="tc-top">${keyEl}${mo?`<span class="mod" title="Module">${esc(mo)}</span>`:''}${p?`<span class="pr ${pcls(p)}" style="margin-left:auto">${esc(p)}</span>`:''}</div>
+      <div class="tc-top">${mo?`<span class="mod" title="Module">${esc(mo)}</span>`:''}${p?`<span class="pr ${pcls(p)}" style="margin-left:auto">${esc(p)}</span>`:''}</div>
       <div class="tc-t"><span>${esc(t)}</span></div>
-      <div class="tc-f">${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span><span class="nm" title="${esc(a)}">${esc(a)}</span>`:'<span class="nm"></span>'}${d?`<span class="dd ${late(r)?'late':''}">${esc(shortDate(d))}</span>`:''}${m.status?`<select class="sv" aria-label="Status">${sts.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
+      ${a||d?`<div class="tc-m">${a?`<span class="av" title="${esc(a)}">${esc(a.trim().slice(0,2).toUpperCase())}</span><span class="nm" title="${esc(a)}">${esc(a)}</span>`:'<span class="nm"></span>'}${d?`<span class="dd ${late(r)?'late':''}">${esc(shortDate(d))}</span>`:''}</div>`:''}
+      <div class="tc-f">${keyEl}${m.status?`<select class="sv" aria-label="Status">${sts.map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div>
     </div></div>`}).join(''):'<div class="empty">No tasks match these filters.</div>';
   requestAnimationFrame(measureCards);
 }
@@ -1315,7 +1324,7 @@ $('#toast').addEventListener('click',e=>{
 });
 /* ---------- layout (cards / long bars) and size ---------- */
 const BARHEAD='<div class="tb-head"><span class="tb-k">Ticket</span><span class="tb-m">Module</span><span class="tb-t0">Summary</span><span class="tb-p">Priority</span><span class="tb-who">Assignee</span><span class="dd">Due</span><span class="tb-s">Status</span></div>';
-const SZ={w:[220,260,300,360,440],h:[150,168,184,222,266],f:[13,14,15,16,18],bh:[40,48,56,70,86],bf:[12,13,14,15,17],bl:[1,1,1,2,2]};
+const SZ={w:[220,260,300,360,440],h:[172,192,208,242,282],f:[13,14,15,16,18],bh:[40,48,56,70,86],bf:[12,13,14,15,17],bl:[1,1,1,2,2]};
 let tLayout=store.get('tib-layout')==='bars'?'bars':'cards',tSize=Math.min(5,Math.max(1,parseInt(store.get('tib-size'))||3));
 function applyLayout(){
   const b=$('#board'),i=tSize-1,st=b.style;
