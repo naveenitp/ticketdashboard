@@ -5,7 +5,7 @@ function wbReady(){
   const opts=names.map((n,i)=>`<option value="${esc(n)}">${esc(n)}${has(n)?'':' (empty)'}${hid(i)?' (hidden)':''}</option>`).join('');
   $('#sheet').innerHTML=opts;$('#tsheet').innerHTML=opts;
   $('#hrow').value='';$('#throw').value='';
-  const ne=names.filter(has),pool=ne.length?ne:names;
+  const ne=names.filter(has),skip=/^(lists?|how to use|read ?me|instructions?|lookup|help|notes)$/i,ne2=ne.filter(n=>!skip.test(n)),pool=ne2.length?ne2:(ne.length?ne:names);
   const tg=pool.find(n=>/task|ticket|issue|jira|backlog|sprint/i.test(n));
   const d=pool.find(n=>n!==tg)||pool[0];
   $('#sheet').value=d;$('#tsheet').value=tg||pool[0];
